@@ -1,0 +1,25 @@
+/* Whole-message pages use the document scrollbar, never an inner message scroller. */
+.workspace{align-items:start}
+.results-pane,.context-pane{display:flex;flex-direction:column;min-height:calc(100vh - 24px);min-width:0;scroll-margin-top:12px}
+#context{max-height:none;overflow:visible}
+#results,#context{min-width:0}
+.result-card .result{padding:13px 18px}
+.result-card{margin-bottom:8px}
+#search-pager-bottom,#session-pager-bottom{margin-top:auto}
+.pager{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pager[hidden]{display:none}
+.page-summary{margin-left:auto;font-size:11px;white-space:nowrap;color:var(--muted)}
+.pager button{min-width:28px;padding:5px 7px!important}
+.pager button:disabled{opacity:.4;cursor:default}
+.session-lookup{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:12px 20px 0}
+.session-lookup label{font-size:12px;color:var(--muted)}
+.session-lookup input{flex:1 1 320px;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);color:var(--ink);font:inherit;font-size:12px}
+.session-lookup input:focus{outline:2px solid var(--accent);outline-offset:2px}
+.session-lookup button{font-size:12px}
+#context-title{font-size:14px;overflow-wrap:anywhere}
+.context-pane .pane-title{gap:10px;flex-wrap:wrap}
+.message{scroll-margin-top:16px}
+.message pre{overflow:visible;overflow-wrap:anywhere;white-space:pre-wrap}
+.message .source{overflow-wrap:anywhere}
+#context[aria-busy=true]{opacity:.5}
+@media(max-width:560px){.pager{padding:9px;gap:3px}.pager button{min-width:25px;padding:4px 6px!important}.session-lookup{padding:12px 11px 0}.session-lookup input{flex-basis:100%}.page-summary{font-size:10px}}

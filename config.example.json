@@ -1,0 +1,20 @@
+{
+  "database": "data/agent-logs.db",
+  "agents": {
+    "codex": {"sources":[
+      {"id":"home-codex","type":"local","machine":"local","paths":["~/.codex/sessions","~/.codex/archived_sessions"]},
+      {"id":"other-codex","type":"ssh","enabled":false,"machine":"other-pc","host":"my-other-pc","shell":"posix","python":"python3","paths":["~/.codex/sessions","~/.codex/archived_sessions"],"max_sync_seconds":120}
+    ]},
+    "claude": {"sources":[
+      {"id":"home-claude","type":"local","machine":"local","paths":["~/.claude/projects"]},
+      {"id":"win-claude","type":"ssh","enabled":false,"machine":"windows-pc","host":"my-windows-pc","shell":"cmd","python":"python","paths":["~/.claude/projects"]}
+    ]},
+    "zcode": {"sources":[
+      {"id":"home-zcode","type":"local","machine":"local","database":"~/.zcode/cli/db/db.sqlite","paths":["~/.zcode/cli/rollout"]},
+      {"id":"other-zcode","type":"ssh","enabled":false,"machine":"other-pc","host":"my-other-pc","shell":"posix","python":"python3","database":"~/.zcode/cli/db/db.sqlite","paths":["~/.zcode/cli/rollout"]}
+    ]}
+  },
+  "port":8765,
+  "schedule_window":{"start_hour":3,"end_hour":7},
+  "vectors":{"device":"cpu","threads":2,"batch_size":32}
+}
