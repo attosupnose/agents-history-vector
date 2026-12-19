@@ -1,16 +1,12 @@
 # API + MCP · Agents History Vector
 
-Команды выполняются из корня проекта. [Настройка источников](SOURCES.md) · [Резервная копия и перенос](OPERATIONS.md)
+[English](API-MCP.md) · [Русский](API-MCP.ru.md) · [Sources](SOURCES.md) · [Operations](OPERATIONS.md)
 
-HTTP API работает в том же процессе, что и интерфейс. Базовый адрес:
-**`http://127.0.0.1:8765`**. Ответы — JSON в UTF-8; ключ API для локального доступа
-не требуется. Это руководство описывает подключение и методы текущей версии.
+The browser and HTTP API share a local server. The CLI and read-only MCP adapter access SQLite directly, even when the site is closed. Run the examples from the repository root after [installation](../README.md).
 
-## Подключение
+## Connect
 
-### На этом ПК
-
-Если интерфейс открывается, сервер уже работает. Проверка из PowerShell:
+The default base URL is `http://127.0.0.1:8765`. Responses are UTF-8 JSON. No API key is required. Keep the listener on loopback. The server checks Host, Origin and cross-site request headers. Send JSON objects with `Content-Type: application/json` for POST requests.
 
 ```powershell
 $base = 'http://127.0.0.1:8765'
@@ -18,116 +14,35 @@ Invoke-RestMethod "$base/api/version"
 Invoke-RestMethod "$base/api/help"
 ```
 
-Если соединения нет, запусти сервер в отдельной консоли:
+If the server is offline, run the following in a separate terminal. Stop it with Ctrl+C, or use `.\scripts\start.ps1 -NoBrowser` to run in the background.
 
 ```powershell
-# Из корня проекта
+# From the repository root
 .\.venv\Scripts\python.exe -m scripts serve
 ```
 
-Сервер работает до Ctrl+C. Новая установка и CPU-окружение описаны в [README](../README.ru.md).
-Для фонового запуска в Windows используй `.\scripts\start.ps1 -NoBrowser`.
-
-MCP `agentsMemory` и CLI читают SQLite напрямую и работают даже при выключенном
-веб-сервере; HTTP API в этом случае недоступен. Импорт имеет отдельное расписание.
-Если порт изменён через `serve --port`, замени его в `$base` и URL.
-Агенту нужен HTTP-клиент: PowerShell, Python `urllib` или `curl`; отдельный SDK не нужен.
-
-### С другого ПК
-
-На ПК с базой должны работать приложение и SSH-сервер. На клиентском ПК открой туннель:
+For another computer, forward the port over SSH. Replace the host and username. Keep the same port on both sides for Host validation.
 
 ```powershell
-ssh -N -L 8765:127.0.0.1:8765 user@ПК_С_БАЗОЙ
+ssh -N -L 8765:127.0.0.1:8765 user@index-host
 ```
 
-Пока эта консоль открыта, клиент использует тот же адрес `http://127.0.0.1:8765`.
-Порт клиента должен быть свободен. Здесь порт одинаков с обеих сторон, потому что
-приложение проверяет Host/Origin относительно своего порта. Сервер слушает loopback;
-публиковать порт приложения в сеть для такого подключения не требуется.
+## Trace a past decision
 
-### Инструкция для агента
+1. Check `GET /api/health` for the index version, import age, source states and errors. Messages newer than `last_run.finished_at` may be missing.
+2. Start with `GET /api/investigate?q=window%20dragging&limit=5`. The required query is matched against user messages first, then agent replies. Supply `limit` (1–10, default 5), ISO date bounds or the same JSON arrays for `engines`, `machines` and `projects` as in search.
+3. Inspect the match, nearby messages and `session_tail` for each session. The last reply may concern another topic. Look for later user feedback before concluding a fix worked.
+4. Read the original message and cite its session ID, timestamp and source reference or path. Use the search endpoint for exact commands, filters or paging.
 
-Можно добавить в его рабочую инструкцию:
+## Search examples
 
-```text
-История диалогов: HTTP API http://127.0.0.1:8765. Прочитай GET /api/help.
-Для вопроса о прежнем решении начни с GET /api/investigate?q=... и проверь GET /api/health.
-Для точного поиска используй GET /api/search с limit=10 и фильтрами.
-Для точных команд выбирай words/substring, для близких формулировок — hybrid.
-Из результата бери id и session_id; сообщение, контекст и сессию читай отдельными запросами.
-Длинный текст дочитывай по has_more/next_start, результаты — по has_more/offset.
-В ответе указывай session_id, timestamp и source_ref/path найденной записи.
-```
-
-### Проверка свежести и поиск истории решения
-
-`GET /api/health` быстро возвращает версию, последний запуск импорта, его возраст
-в секундах, состояния источников и число ошибок чтения. Этот метод не сканирует
-все сообщения и не возвращает список проектов. Если недавней беседы нет в выдаче,
-сначала посмотри `last_run.finished_at`: сообщения после него могли ещё не попасть
-в индекс.
-
-`GET /api/investigate?q=перетаскивание%20окон&limit=5` ищет точную фразу и слова
-сначала в сообщениях пользователя, затем в ответах агента. Он возвращает по одному
-результату на сессию: найденное сообщение с источником, соседний текст, последние
-сообщения пользователя и финальные ответы этой сессии. `session_tail` может
-касаться уже другой темы; проверяй хронологию и подтверждение пользователя, прежде
-чем утверждать, что исправление помогло.
-
-Параметры: `q` обязателен; `limit` от 1 до 10 (по умолчанию 5); `since`/`until`
-задают даты ISO; `engines`, `machines`, `projects` — JSON-массивы как в `/api/search`.
-Обычный `/api/search` остаётся для точных фрагментов кода, фильтров и постраничной
-выдачи. Для чтения сообщения целиком используй `/api/message`, для соседей —
-`/api/context`.
-
-## Синхронизация
-
-`GET /api/schedule` возвращает поддержку планировщика (`supported`), состояние задания
-(`installed`), часы начала и окончания и часовой пояс. На системах без поддержки
-возвращается только `{"supported":false}`.
-
-`POST /api/schedule` с JSON `{"operation":"install","start_hour":3,"end_hour":7,"timezone":"UTC"}`
-обновляет `schedule_window` в конфигурации и регистрирует ежедневное задание Windows.
-Часы целые, от 0 до 23, начало раньше окончания. Значение `local` использует часы сервера.
-Для удаления задания отправьте `{"operation":"remove"}`. Настройки окна сохранятся.
-
-`GET /api/sync` возвращает `runs` (текущая страница запусков), `active` (ID текущего запуска
-или `null`), `total`, `page`, `page_size`, `page_count` и `scheduled_log` (старый краткий журнал расписания).
-Параметры: `page` — номер от 0, `page_size` — 1–50, по умолчанию 8. Страницы включают старые записи импорта из основной SQLite-базы, без изменений исходных данных.
-У запуска есть `id`, `source` (`ui`, `cli`, `scheduled`, `archive`), `started_at`, `finished_at`,
-`status` и `result` с итогом импорта, векторов и длительностями. Старые записи расписания
-помечены `legacy:true`: у них сохранился только краткий итог. Архив импорта имеет также `legacy_kind:"import"`; результат векторизации для таких запусков неизвестен.
-
-`GET /api/sync?id=<UUID>` возвращает запуск и поле `log` — последние 128 КиБ его
-отдельного лога. Логи новых запусков хранятся в `data/sync-logs/<UUID>.log`, история —
-в `data/agent-logs.sync.db`, отдельно от переписок и журнала веб-сервера.
-
-`POST /api/sync` с `Content-Type: application/json` и телом `{}` запускает импорт
-и векторизацию в фоне с общим лимитом 240 секунд, включая дневное время.
-Ответ `202`: `{"started":true,"id":"<UUID>","error":null}`. Если синк уже работает,
-ответ `409`, `started:false`, `id` текущего запуска. Блокировка общая для UI, CLI
-и расписания. GET-запросы синк не запускают. Все методы проверяют локальные Host/Origin.
-
-## Быстрый поиск
-
-Локальная папка сайта: `GET /api/project` возвращает `path` и `uri`.
-`POST /api/project/open` с JSON `{}` открывает фиксированную папку проекта
-в Проводнике на ПК с сервером; путь или другие параметры не принимаются.
-Оба метода ограничены локальным адресом приложения, POST проверяет Origin.
-
-Готовый URL с запросом и фильтрами возвращает JSON:
+Each request supplies its own filters. Browser selections do not carry over.
 
 ```text
 http://127.0.0.1:8765/api/search?q=mono&mode=words&since=2026-10-01&sort=date_desc&limit=10
 ```
 
-Каждый API-запрос задаёт собственные фильтры. Настройки текущего поиска в браузере
-к нему автоматически не добавляются.
-
 ### PowerShell
-
-Функция кодирует кириллицу, пробелы, пути и JSON в query string:
 
 ```powershell
 $base = 'http://127.0.0.1:8765'
@@ -141,7 +56,7 @@ function Get-LogsApi {
 }
 
 $filters = [ordered]@{
-    q = 'сервис mono'
+    q = 'mono service'
     mode = 'hybrid'
     engines = ConvertTo-Json -Compress -InputObject @('claude')
     authors = ConvertTo-Json -Compress -InputObject @('user', 'agent')
@@ -156,7 +71,7 @@ $result = Get-LogsApi '/api/search' $filters
 $result.results | Select-Object id, session_id, timestamp, project, snippet
 ```
 
-### Python, без дополнительных пакетов
+### Python standard library
 
 ```python
 import json
@@ -171,71 +86,42 @@ def get(path, **params):
     with urlopen(BASE + path + "?" + urlencode(params), timeout=60) as response:
         return json.load(response)
 
-result = get("/api/search", q="сервис mono", mode="words", engines=["claude"],
+result = get("/api/search", q="mono service", mode="words", engines=["claude"],
              categories=["user", "assistant"], sort="date_desc", limit=10)
 for message in result["results"]:
     print(message["id"], message["session_id"], message["snippet"])
 ```
 
-Для `curl`:
+### curl
 
 ```powershell
 curl.exe --get 'http://127.0.0.1:8765/api/search' --data-urlencode 'q=mono' --data-urlencode 'mode=words' --data-urlencode 'limit=10'
 ```
 
-## Поиск: `GET /api/search`
+## GET /api/search
 
-| Параметр | Значение и поведение |
-|---|---|
-| `q` | Текст до 1000 символов. Без текста и `session_id` — последние запросы пользователя, по одному на сессию; с `session_id` — просмотр сообщений этой сессии |
-| `mode` | `words` по умолчанию; `substring`, `semantic`, `hybrid` |
-| `sort` | `date_desc` по умолчанию; `date_asc`, `relevance` |
-| `since` | Нижняя граница времени включительно, ISO 8601 |
-| `until` | Верхняя граница времени исключительно, ISO 8601 |
-| `projects` | JSON-массив полных путей проектов для включения |
-| `exclude_projects` | JSON-массив полных путей проектов для исключения |
-| `engines` | JSON-массив: `codex`, `claude`, `zcode` |
-| `machines` | JSON-массив: `local`, `archive`, `remote` или ID из `/api/status` |
-| `authors` | JSON-массив: `user`, `agent`; в поиске `agent` объединяет роли assistant/tool |
-| `categories` | JSON-массив: `user`, `assistant`, `reasoning`, `tool`, `turn_end`; старый `final` также принимается |
-| `session_id` | Полный ID, исходный ID или имя JSONL; при неоднозначности нужен полный ID |
-| `exclude_sessions` | JSON-массив полных ID, до 200; исключает также потомков |
-| `include_subagents` | `0` по умолчанию; `1` включает субагентов, при `session_id` добавляет его потомков |
-| `include_internal` | `0` по умолчанию; `1` включает служебные сессии. Признак субагента учитывается независимо |
-| `group_threads` | `0` по умолчанию; `1` оставляет один результат из каждой сессии по текущей сортировке |
-| `collapsed_threads` | JSON-объект `{"provider:ID":123}`: оставить в этой сессии только сообщение 123 |
-| `limit` | Размер страницы: 1–100, по умолчанию 10 |
-| `offset` | Смещение с нуля, максимум 1 000 000 |
-| `last` | `1` — полный подсчёт и последняя страница |
-| `request_id` | Необязательный UUID для отмены; новый для каждого запроса |
-| `project`, `role` | Старые одиночные фильтры: точный путь проекта; роль `user`, `assistant` или `tool` |
+Encode arrays and objects as JSON, then URL-encode each parameter. Filters intersect. Missing or null filters impose no restriction. Empty engines, machines, authors or categories arrays match nothing. Empty project and exclusion arrays impose no restriction.
 
-Все фильтры пересекаются. Например, автор `user` и категория `tool` дадут пустую выдачу.
-`projects` и `exclude_projects` принимают до 200 точных путей из ответов или `/api/status`.
-Проект сообщения — рабочая папка этой записи; папка запуска сессии хранится отдельно.
+| Parameter | Meaning |
+| --- | --- |
+| `q` | Up to 1,000 characters. With no query, return the latest matching user request per session, or browse a specified session. |
+| `mode` | `words` (default) requires every word as a prefix in any order. Use `substring` for literal code or paths, `semantic` for local vector similarity, or `hybrid` for both text and vectors. |
+| `sort` | `date_desc` (default), `date_asc` or `relevance`. |
+| `since`, `until` | Inclusive start and exclusive end, ISO 8601. A date alone means midnight UTC. |
+| `projects`, `exclude_projects` | Up to 200 exact project paths per array from `/api/status`. These match the message directory, which can differ from the launch directory. |
+| `engines`, `machines` | Agent IDs (`codex`, `claude`, `zcode`) and machine labels from status. |
+| `authors` | Array of `user` and/or `agent`. Agent includes assistant and tool roles. |
+| `categories` | Array of `user`, `assistant`, `reasoning`, `tool`, `turn_end`. Legacy `final` is accepted. |
+| `session_id` | Full ID, raw ID or JSONL filename. Use the full ID if ambiguous. |
+| `exclude_sessions` | Up to 200 full IDs. Descendant sessions are excluded too. |
+| `include_subagents`, `include_internal` | Independent switches. Both default to 0. Use 1 to include descendants or internal sessions. |
+| `group_threads` | Set to 1 for one result per session in the current sort order. |
+| `collapsed_threads` | Object such as `{"provider:ID":123}` to keep only message 123 in that thread. |
+| `limit`, `offset` | Page size 1–100 (default 10) and zero-based offset up to 1,000,000. |
+| `last`, `request_id` | Set `last=1` for a full count and the last page. Supply a fresh UUID for cancellation. |
+| `project`, `role` | Legacy single project path and role (`user`, `assistant` or `tool`). |
 
-Массивы и объекты сериализуются в JSON и кодируются в URL:
-`engines=["claude"]` → `engines=%5B%22claude%22%5D`.
-Отсутствующий фильтр или JSON `null` не ограничивает выборку.
-Пустые `engines`, `machines`, `authors`, `categories` дают ноль результатов;
-пустые списки проектов и исключений не добавляют ограничений.
-
-Указывай часовой пояс явно. Дата `2026-10-01` без времени — полночь **UTC**.
-Период 1–15 октября включительно по Москве:
-`since=2026-09-30T21:00:00.000Z`, `until=2026-10-15T21:00:00.000Z`.
-
-- `words`: все слова обязательны, каждое ищется как начало слова; порядок произвольный.
-- `substring`: буквальная подстрока, подходит для точных путей и фрагментов кода.
-- `semantic`: локальные векторы, близкие формулировки в готовой части индекса.
-- `hybrid`: объединяет смысловую и текстовую выдачи.
-
-В semantic/hybrid сортировка по дате действует на ближайших кандидатов, а не на все
-сообщения базы. Сходство не является вероятностью. Текстовый поиск доступен для
-всей импортированной истории независимо от покрытия векторов.
-
-## Ответ и страницы результатов
-
-Пример формы ответа текстового поиска; значения условные:
+### Response and pagination
 
 ```json
 {
@@ -249,10 +135,10 @@ curl.exe --get 'http://127.0.0.1:8765/api/search' --data-urlencode 'q=mono' --da
     "role": "assistant",
     "kind": "text",
     "channel": "final",
-    "snippet": "Найденный фрагмент...",
+    "snippet": "Matching text...",
     "path": "ssh://.../UUID.jsonl",
     "line_no": 3555,
-    "source_ref": "Claude JSONL · строка 3555"
+    "source_ref": "Claude JSONL · line 3555"
   }],
   "offset": 0,
   "has_more": true,
@@ -263,16 +149,9 @@ curl.exe --get 'http://127.0.0.1:8765/api/search' --data-urlencode 'q=mono' --da
 }
 ```
 
-Результат содержит фрагмент; полную запись читай через `/api/message`.
-Маркеры `\ue000`/`\ue001` в snippet выделяют найденные слова, их можно удалить.
-В смысловой выдаче может быть `distance`, в гибридной `fusion_score`.
+Read full text with `/api/message`. The optional snippet markers `\ue000` and `\ue001` delimit highlights. Semantic results can include `distance`, hybrid results `fusion_score`. Similarity is not a probability. Date sorting in these modes applies to the nearest candidates. Vector coverage may be partial even when the full text is searchable.
 
-`total_exact=false`: `total` — нижняя граница, `page_count` может расти.
-В semantic/hybrid число относится к выбранным кандидатам (`candidate_total=true`),
-`total_exact` может отсутствовать. Для непустого запроса без слов возможен короткий ответ с `results` и `has_more`.
-Пустой глобальный запрос возвращает `recent_requests:true`: последнее подходящее сообщение пользователя каждой сессии. Фильтры применяются до выбора сообщения; группировка действует независимо от `group_threads`. В этом режиме `total` и `page_count` точные (`total_exact:true`), включая запросы UI.
-
-Следующая страница с теми же фильтрами:
+When `total_exact=false`, the total is a lower bound and the page count may grow. With `candidate_total=true`, totals refer to selected candidates and `total_exact` may be absent. An empty global search sets `recent_requests=true` and returns exact counts after filtering and grouping. A query without searchable words can return only `results` and `has_more`.
 
 ```powershell
 if ($result.has_more) {
@@ -281,20 +160,13 @@ if ($result.has_more) {
 }
 ```
 
-`last=1` возвращает последнюю страницу; полный подсчёт может занять больше времени.
-При обновлении базы между запросами состав страниц может измениться.
-После принудительного переимпорта ID сообщения может измениться: для ссылки сохраняй
-также session ID, время и источник.
+Results can shift during imports. After a forced reimport, message IDs may change. Save the session ID, timestamp and source alongside the ID.
 
-## Сообщение, контекст, сессия и Final
+## Messages and sessions
 
-### `GET /api/message`
+### GET /api/message
 
-`id` — обязательный числовой ID из поиска. `start` — смещение в символах Unicode,
-по умолчанию 0; `limit` — 1–50 000, по умолчанию 20 000.
-Ответ: метаданные, `text`, `text_length`, `start`, `next_start`, `has_more`.
-
-Дочитать длинное сообщение, используя Python-функцию `get` выше:
+Pass numeric `id`, a Unicode character offset `start` (default 0) and `limit` (1–50,000, default 20,000). The response contains metadata, `text`, `text_length`, `start`, `next_start` and `has_more`. With the Python helper above:
 
 ```python
 message_id = result["results"][0]["id"]
@@ -308,18 +180,13 @@ while True:
 text = "".join(parts)
 ```
 
-### `GET /api/context`
+### GET /api/context
 
-Параметры: `id`, `radius` (1–30, по умолчанию 5), `authors`, `types`.
-Возвращает до radius соседей с каждой стороны в той же сессии/файле, выбранную
-запись, если она проходит фильтры, и `selected_id`. Текст записи — до 4000 символов;
-остаток доступен через `/api/message`.
+Pass message `id` and `radius` (1–30, default 5). Returns `selected_id`, up to that many neighbors on each side in the same session and file, and the selected record if it matches. Each text is capped at 4,000 characters.
 
-### `GET /api/session`
+### GET /api/session
 
-Параметры: `id` сессии, `page` с нуля, `anchor` (ID сообщения), `authors`, `types`,
-`include_subagents=0/1`. Полный ID имеет вид `claude:UUID`, `codex:UUID`, `zcode:ID`
-и может включать namespace; используй точное значение из поиска.
+Use the full session `id` from search, including any namespace. Supply a zero-based `page`, or `-1` for the last page. An optional `anchor` selects the page containing a message and may include it despite the active filters. Set `include_subagents=1` to include descendants in chronological order.
 
 ```powershell
 $session = Get-LogsApi '/api/session' @{
@@ -330,106 +197,66 @@ $session = Get-LogsApi '/api/session' @{
 $session.messages
 ```
 
-Обычная HTTP-страница содержит до **30 сообщений**, текст каждого — до 4000 символов.
-Параметр `limit` в URL этого метода сейчас не используется.
-Ответ: `messages`, `session_id`, `page`, `page_count`, `total`, `has_more`,
-`selected_id`, `final_message_id`, `session`. Следующая страница — `page + 1`,
-последняя — `page=-1`. `anchor` открывает страницу с целевой записью и может добавить
-её вопреки выбранным фильтрам, не меняя сами фильтры.
+Read `messages`, `session_id`, `page`, `page_count`, `total`, `has_more`, `selected_id`, `final_message_id` and `session`. The session metadata distinguishes `launch_project`, `project` and the favorite `title`. Search exclusions do not restrict direct access. Standard pages contain up to 30 messages of up to 4,000 characters. The endpoint ignores `limit`. Omit UI-only `viewport_height` and `viewport_width` for stable pagination.
 
-В `session`: `launch_project` — первая известная папка запуска, `project` — сохранённая
-папка сессии, `title` — личное название из избранного. При включении субагентов
-добавляются записи потомков в хронологическом порядке. Поисковые исключения
-и проекты не ограничивают прямой просмотр сессии.
+Both endpoints accept `authors` (user or agent, including tools and turn endings) and `types` (text, reasoning, tool or turn_end). An empty authors array hides everything. An empty types array includes all types. Text includes final replies. Legacy `categories` and `final` remain supported.
 
-`viewport_height`/`viewport_width` предназначены для интерфейса: включают переменный
-размер страниц под окно; единственное сообщение отдаётся полностью. Для автоматического
-обхода используй обычные страницы без этих параметров.
+### GET /api/final?id=123
 
-Для контекста и сессии:
+Returns `found`, `message_id` and, on success, `same_turn`. The search uses the turn ID when available, otherwise the next final reply in the same session and file. Retrieve the text separately with `/api/message`.
 
-- `authors`: массив `user`, `agent`; к агенту относятся также тулы и конец хода.
-  Пустой массив — никаких сообщений.
-- `types`: массив `text`, `reasoning`, `tool`, `turn_end`; `text` включает Final.
-  Пустой массив или отсутствие фильтра — все типы. Старый `final` ещё принимается.
+## Favorites
 
-Эти методы также принимают старый `categories`; для новых клиентов используй
-`authors` и `types`. Потомки добавляются методом сессии; контекст остаётся вокруг
-сообщения в его исходной переписке.
-
-### `GET /api/final?id=123`
-
-Ответ: `found`, `message_id` и, при успехе, `same_turn`.
-При наличии turn ID ищется Final этого хода; иначе ближайший следующий
-в той же сессии/файле. Сам текст получи через `/api/message`.
-
-## Избранное
-
-`GET /api/favorites` возвращает `sessions`: `session_id`, `agent`, `machine`,
-`launch_project`, `project`, `title`, `started_at`, `created_at`.
-Закладки и названия хранятся в базе и общие для браузеров и API-клиентов.
-
-Изменения — `POST /api/favorites`, `Content-Type: application/json`:
+`GET /api/favorites` returns `sessions` with session ID, agent, machine, project, launch project, title and timestamps. Favorites are shared across clients of this database.
 
 ```powershell
 $body = @{ session_id = 'claude:UUID'; favorite = $true } | ConvertTo-Json
 Invoke-RestMethod "$base/api/favorites" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
 ```
 
-| JSON-тело | Действие |
-|---|---|
-| `{"session_id":"claude:UUID","favorite":true}` | Добавить; повтор сохраняет имя и дату закладки |
-| `{"session_id":"claude:UUID","favorite":false}` | Удалить |
-| `{"session_id":"claude:UUID","title":"Моя сессия"}` | Переименовать существующую закладку |
-| `{"session_id":"claude:UUID","title":""}` | Вернуть автоматическое имя по папке запуска |
+Send `POST /api/favorites` with `session_id` and either `favorite` (boolean) or `title`. Adding twice keeps the original title and date. To restore the automatic name, send an empty title. Titles are trimmed and limited to 160 characters without control characters or newlines. Renaming a missing favorite returns 404.
 
-Название — до 160 символов, без управляющих символов/переводов строк; пробелы по краям
-удаляются. Ответ: `session_id`, `favorite`, `title`. Удаление и переименование — отдельные
-операции. Переименование отсутствующей закладки возвращает 404.
+## Synchronization and scheduling
 
-## Состояние и справка
+- `GET /api/schedule` returns `supported` and, where available, `installed`, start and end hours and the time zone.
+- `POST /api/schedule` with `{"operation":"install","start_hour":3,"end_hour":7,"timezone":"UTC"}` saves the window and installs a daily Windows task. Hours must be integers from 0 to 23 with start before end. Use `local` for server time. Send `{"operation":"remove"}` to remove the task and keep the settings.
+- `POST /api/sync` with `{}` starts a manual refresh with a 240-second budget, even outside the window. HTTP 202 returns the run ID. HTTP 409 returns the current ID if the UI, CLI or scheduler already holds the lock.
+- `GET /api/sync` takes zero-based `page` and `page_size` (1–50, default 8). It returns `runs`, `active`, totals, page metadata and `scheduled_log`. Older summaries have `legacy:true`. Archived imports may lack vector results.
+- `GET /api/sync?id=<UUID>` returns a run and the last 128 KiB of its log. Logs live under `data/sync-logs/`, separate from `data/agent-logs.sync.db`.
 
-| Запрос | Данные |
-|---|---|
-| `GET /api/version` | Версия приложения |
-| `GET /api/health` | Короткая проверка свежести и состояния источников |
-| `GET /api/help` | Машиночитаемые методы, параметры и пример URL |
-| `GET /api/status` | Счётчики, проекты, агенты, компьютеры, источники, последний импорт, состояние векторов |
-| `GET /api/statistics` | Статистика всей базы и нормализованные токены/кеш/usage |
+## Status and local controls
 
-`/api/status` помогает подобрать точные пути и ID. `/api/statistics` не ограничивается
-фильтрами поиска; отсутствующие в журналах usage-поля не следует считать нулём.
+| Request | Response or action |
+| --- | --- |
+| GET /api/version | Application version |
+| GET /api/help | Machine-readable routes, parameters and a sample URL |
+| GET /api/status | Counts, projects, agents, machines, sources, latest import and vector coverage |
+| GET /api/statistics | Database-wide usage, token and cache statistics. Missing usage is unknown, not zero. |
+| GET /api/project | Server project folder path and URI |
+| POST /api/project/open | Send `{}` to open the fixed project folder in Windows Explorer. Custom paths are rejected. |
 
-## Отмена и ошибки
+## Cancellation and errors
 
-Передай свой UUID при старте поиска как `request_id`. Из другого запроса отправь:
+Pass a new UUID as `request_id` for each search. Cancel it from another request:
 
 ```powershell
-Get-LogsApi '/api/search/cancel' @{ request_id = 'ТОТ-ЖЕ-UUID' }
+Get-LogsApi '/api/search/cancel' @{ request_id = 'SAME-UUID' }
 ```
 
-`{"cancelled":true}` означает регистрацию отмены. Исходный запрос обычно завершается
-HTTP 409. Проверка отмены происходит между операциями; текущий нативный вызов модели
-может сначала закончиться. Для нового поиска используй новый UUID.
+`{"cancelled":true}` acknowledges cancellation. The current model call may finish first. Set a 60-second client timeout for the 45-second search budget. Errors return `{"error":"description"}`.
 
-Ошибки возвращаются как `{"error":"Описание"}`:
+| HTTP | Meaning |
+| --- | --- |
+| 400 | Invalid input, JSON or UUID, or ambiguous session ID |
+| 403 | Host, Origin or cross-site request rejected |
+| 404 | Unknown route or missing record, session or favorite |
+| 409 | Search cancelled or sync already running |
+| 500 | See `data/server.log` |
+| 503 | Busy database, timeout or unavailable model or GPU. Retry with text search if necessary. |
 
-| HTTP | Значение |
-|---|---|
-| 400 | Неверные параметры/JSON/UUID или неоднозначный ID сессии |
-| 403 | Host/Origin не относится к приложению или запрос помечен cross-site |
-| 404 | Запись, сессия, закладка для переименования или маршрут не найдены |
-| 409 | Поиск отменён |
-| 500 | Подробности внутренней ошибки записываются в `data/server.log` |
-| 503 | База занята, превышено время либо недоступна модель/GPU |
+## CLI and MCP
 
-Для клиента подходит timeout 60 секунд: поиск имеет общий лимит 45 секунд,
-текстовые SQL-операции — более короткий. При отказе модели можно повторить запрос
-в `words`/`substring`. Состояние источников и индекса проверь через `/api/status`.
-
-## CLI и MCP
-
-CLI работает напрямую с той же базой и возвращает JSON; HTTP-сервер ему не нужен:
+Use the CLI without starting the web server. Check `python -m scripts --help` for options, which differ from HTTP parameters.
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts search 'mono' --mode words --agent claude --sort date_desc --limit 10
@@ -439,31 +266,17 @@ CLI работает напрямую с той же базой и возвра�
 .\.venv\Scripts\python.exe -m scripts session 'claude:UUID' --page 0
 ```
 
-`python -m scripts --help` и `<команда> --help` перечисляют аргументы.
-HTTP и CLI имеют разные наборы параметров; HTTP-возможности описаны выше.
+`python -m scripts refresh --max-seconds 240` reports per-source imports, per-machine vector counts and timings. Add `--text` for a readable report. The [manual launcher](../scripts/refresh.ps1) also writes `data/manual-refresh.log`.
 
-Обновление базы: `python -m scripts refresh --max-seconds 240` возвращает JSON
-с `import.source_results` (файлы/записи/время по источникам),
-`vectors.machine_results` (сообщения/векторы по машинам) и `timings`.
-Для чтения человеком добавь `--text`; ручной [скрипт](../scripts/refresh.ps1)
-уже использует этот формат и дублирует его в `data/manual-refresh.log`.
-
-MCP-адаптер доступен как локальный процесс только для чтения:
+Configure your MCP client to launch the following process with absolute paths. It exchanges JSON-RPC over stdio and exits when the client closes the connection. Set `AGENT_LOGS_CONFIG` to an absolute JSON path to override the default config.
 
 ```powershell
 .\.venv\Scripts\python.exe .\scripts\mcp_server.py
 ```
 
-Он предоставляет `investigate_history`, `read_history_message`,
-`read_history_context`, `history_index_health`. Подключение через stdio не требует
-работающего веб-сервера и использует тот же индекс. Запускай адаптер через MCP-клиент,
-а не вручную в консоли: он обменивается JSON-RPC по stdin/stdout и завершается,
-когда клиент закрывает соединение. Чтобы использовать другую конфигурацию, задай
-`AGENT_LOGS_CONFIG` абсолютным путём к JSON-файлу.
-
-Те же операции без MCP:
+The read-only tools are `investigate_history`, `read_history_message`, `read_history_context` and `history_index_health`. To investigate directly from the CLI:
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts health
-.\.venv\Scripts\python.exe -m scripts investigate 'перетаскивание окон' --limit 5
+.\.venv\Scripts\python.exe -m scripts investigate 'window dragging' --limit 5
 ```

@@ -1,6 +1,6 @@
 # One codebase, private local state
 
-[Overview](../README.md) · [Sources](SOURCES.md) · [API + MCP](API-MCP.md)
+[English](OPERATIONS.md) · [Русский](OPERATIONS.ru.md) · [Overview](../README.md) · [Sources](SOURCES.md) · [API + MCP](API-MCP.md)
 
 Use one checkout for code, tests and documentation. Run commands from its root. Keep each computer's installation details local.
 

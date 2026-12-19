@@ -20,37 +20,37 @@ def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Локальная история агентов: импорт, поиск и интерфейс")
-    parser.add_argument("--config", help="Путь к config.json")
-    parser.add_argument('--log-file',help='Дублировать вывод в UTF-8 файл')
+    parser = argparse.ArgumentParser(description="Import, search and browse local agent history")
+    parser.add_argument("--config", help="Path to config.json")
+    parser.add_argument('--log-file',help="Also write output to a UTF-8 file")
     sub = parser.add_subparsers(dest="command", required=True)
-    index = sub.add_parser("index", help="Обновить индекс новых логов")
-    index.add_argument("--max-seconds", type=int, default=0, help="Остановиться с сохранением прогресса; 0 — без ограничения")
-    index.add_argument("--force", action="store_true", help="Повторно импортировать все исходные файлы")
-    vec=sub.add_parser('vectors',help='Обновить локальный векторный индекс')
+    index = sub.add_parser("index", help="Import new log records")
+    index.add_argument("--max-seconds", type=int, default=0, help="Save progress and stop after this many seconds (0 for unlimited)")
+    index.add_argument("--force", action="store_true", help="Reimport all source files")
+    vec=sub.add_parser('vectors',help="Update the local vector index")
     vec.add_argument('--max-seconds',type=int,default=240)
-    refresh=sub.add_parser('refresh',help='Обновить историю, затем векторы в общем лимите времени')
+    refresh=sub.add_parser('refresh',help="Import messages and build vectors within one time budget")
     refresh.add_argument('--max-seconds',type=int,default=240)
-    refresh.add_argument('--scheduled-log',help='Краткий журнал задачи, последние 10 строк')
-    refresh.add_argument('--text',action='store_true',help='Понятный текстовый отчёт вместо JSON')
-    find = sub.add_parser("search", help="Искать по тексту")
+    refresh.add_argument('--scheduled-log',help="Keep the last ten scheduled log entries")
+    refresh.add_argument('--text',action='store_true',help="Show a readable report instead of JSON")
+    find = sub.add_parser("search", help="Search indexed messages")
     find.add_argument("query")
     find.add_argument("--mode", choices=["words", "substring",'semantic','hybrid'], default="words")
     find.add_argument('--group-threads',action='store_true')
-    find.add_argument('--agent',action='append',dest='engines',help='Источник: codex, zcode, claude, opencode')
+    find.add_argument('--agent',action='append',dest='engines',help="Agent name (codex, zcode or claude)")
     find.add_argument("--project", action='append', dest='projects')
     find.add_argument('--exclude-project',action='append',dest='exclude_projects')
     find.add_argument('--types',nargs='+',choices=['user','assistant','reasoning','tool','final','turn_end'])
     find.add_argument('--sort',choices=['relevance','date_desc','date_asc'],default='relevance')
-    find.add_argument('--include-internal',action='store_true',help='Включить технические сессии автоматической проверки разрешений')
-    find.add_argument('--include-subagents',action='store_true',help='Включить дочерние сессии агентов')
-    find.add_argument('--session',default='',help='Ограничить поиск сессией: ID или имя JSONL-файла')
+    find.add_argument('--include-internal',action='store_true',help="Include internal approval sessions")
+    find.add_argument('--include-subagents',action='store_true',help="Include child agent sessions")
+    find.add_argument('--session',default='',help="Restrict results to a session ID or JSONL filename")
     find.add_argument("--since", default="")
     find.add_argument("--until", default="")
     find.add_argument("--role", choices=["user", "assistant", "tool"], default="")
     find.add_argument("--limit", type=int, default=20)
     find.add_argument("--offset", type=int, default=0)
-    investigation = sub.add_parser("investigate", help="Найти историю вопроса с контекстом и концом сессии")
+    investigation = sub.add_parser("investigate", help="Find earlier discussions with context and follow-up messages")
     investigation.add_argument("query")
     investigation.add_argument("--limit", type=int, default=5)
     investigation.add_argument("--since", default="")
@@ -58,32 +58,32 @@ def main():
     investigation.add_argument("--agent", action="append", dest="engines")
     investigation.add_argument("--machine", action="append", dest="machines")
     investigation.add_argument("--project", action="append", dest="projects")
-    ui = sub.add_parser("serve", help="Открыть локальный веб-сервер (Ctrl+C для остановки)")
+    ui = sub.add_parser("serve", help="Start the local web server (Ctrl+C to stop)")
     ui.add_argument("--port", type=int)
-    sub.add_parser("status", help="Статистика базы и последнего импорта")
-    sub.add_parser("health", help="Краткая проверка свежести индекса")
-    sub.add_parser('statistics',help='Счетчики всей истории по каждому агенту и типу')
-    watch=sub.add_parser('monitor',help='Показывать прогресс импорта в консоли')
-    watch.add_argument('--log',help='Дублировать вывод в UTF-8 файл')
+    sub.add_parser("status", help="Show database and import statistics")
+    sub.add_parser("health", help="Check index freshness")
+    sub.add_parser('statistics',help="Count records by agent and type")
+    watch=sub.add_parser('monitor',help="Monitor import progress")
+    watch.add_argument('--log',help="Also write output to a UTF-8 file")
     watch.add_argument('--seconds',type=int,default=1800)
     watch.add_argument('--interval',type=int,default=5)
-    msg = sub.add_parser("message", help="Прочитать сообщение из базы")
+    msg = sub.add_parser("message", help="Read an indexed message")
     msg.add_argument("id", type=int)
     msg.add_argument("--start", type=int, default=0)
-    ctx = sub.add_parser("context", help="Прочитать соседние сообщения")
+    ctx = sub.add_parser("context", help="Read nearby messages")
     ctx.add_argument("id", type=int)
     ctx.add_argument('--types',nargs='+',choices=['user','assistant','reasoning','tool','final','turn_end'])
-    final=sub.add_parser('final',help='Найти финальный ответ для сообщения')
+    final=sub.add_parser('final',help="Find the final reply for a message")
     final.add_argument('id',type=int)
-    ses = sub.add_parser("session", help="Прочитать страницу сессии")
+    ses = sub.add_parser("session", help="Read a page of a session")
     ses.add_argument("id")
     ses.add_argument("--page", type=int, default=0)
     ses.add_argument('--include-subagents',action='store_true')
-    task = sub.add_parser("schedule", help="Управление задачей Планировщика Windows")
+    task = sub.add_parser("schedule", help="Manage the Windows scheduled task")
     task.add_argument("operation", choices=["install", "status", "run", "remove"])
-    save = sub.add_parser("backup", help="Создать согласованную резервную копию базы")
+    save = sub.add_parser("backup", help="Create a consistent database backup")
     save.add_argument("target")
-    sub.add_parser("check", help="Проверить целостность базы и обоих FTS-индексов")
+    sub.add_parser("check", help="Check database integrity and both full-text indexes")
     args = parser.parse_args()
     if args.log_file:
         from .progress import mirror_output
@@ -92,7 +92,7 @@ def main():
     try:
         if args.command == "index":
             if args.max_seconds < 0:
-                raise ValueError("max-seconds должен быть неотрицательным")
+                raise ValueError("max-seconds cannot be negative")
             emit(ingest(config, max_seconds=args.max_seconds, force=args.force, progress=emit))
         elif args.command=='refresh':
             from .refresh import refresh as run_refresh
@@ -102,7 +102,7 @@ def main():
             if reporter:reporter.finish(result)
             elif not args.scheduled_log:emit(result)
         elif args.command=='vectors':
-            if args.max_seconds<0:raise ValueError('max-seconds должен быть неотрицательным')
+            if args.max_seconds<0:raise ValueError('max-seconds cannot be negative')
             from .vectors import index_vectors
             emit(index_vectors(config,args.max_seconds,emit))
         elif args.command == "schedule":
@@ -113,7 +113,7 @@ def main():
         elif args.command == "check":
             with index_lock(config['database']) as acquired:
                 if not acquired:
-                    print('Индексатор работает; проверку целостности повторить после его завершения.',file=sys.stderr)
+                    print('Indexing in progress. Retry the integrity check when it finishes.',file=sys.stderr)
                     return 2
                 con = connect(config["database"])
                 try:
@@ -158,10 +158,10 @@ def main():
             emit(session_page(config["database"], args.id, args.page,include_subagents=args.include_subagents))
         return 0
     except (OSError, ValueError, RuntimeError, LookupError, sqlite3.Error) as exc:
-        print(f"Ошибка: {exc}", file=sys.stderr)
+        print(f"Error: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("Остановлено. Подтверждённые пачки сохранены.", file=sys.stderr)
+        print("Stopped. Completed batches have been saved.", file=sys.stderr)
         return 130
 
 

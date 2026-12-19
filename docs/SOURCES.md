@@ -1,6 +1,6 @@
 # Connecting computers and archives
 
-[Overview](../README.md) · [Пример на русском](../README.ru.md) · [中文示例](../README.zh-CN.md) · [Operations](OPERATIONS.md)
+[English](SOURCES.md) · [Русский](SOURCES.ru.md) · [Overview](../README.md) · [Operations](OPERATIONS.md)
 
 Start with [the example](../scripts/config.example.json). Edit the private `config.json` in the repository root. Add each location to the corresponding agent's `sources` array. Use the same machine label across agents on one host. Give every source a unique ID.
 

@@ -15,7 +15,7 @@ flowchart LR
   E --> F["Web · CLI · HTTP API · MCP"]
 ```
 
-[Источники и SSH](docs/SOURCES.md) · [Резервирование и перенос](docs/OPERATIONS.md) · [API + MCP](docs/API-MCP.md)
+[Источники и SSH](docs/SOURCES.ru.md) · [Резервирование и перенос](docs/OPERATIONS.ru.md) · [API + MCP](docs/API-MCP.ru.md)
 
 ![Поиск тайм-аута и проверка результата на демонстрационной переписке](docs/images/search-ru.png)
 
@@ -106,4 +106,4 @@ if (-not (Test-Path config.json)) { Copy-Item scripts\config.example.json config
 
 Локальный HTTP API работает без ключа. Оставьте доступ только с этого компьютера. Храните базу, журналы и выгрузки приватно. Автоматическая маскировка может пропустить секреты. MCP-клиент может передать найденный текст провайдеру модели.
 
-[API + MCP](docs/API-MCP.md) · [config.example.json](scripts/config.example.json) · [Лицензия MIT](LICENSE)
+[API + MCP](docs/API-MCP.ru.md) · [config.example.json](scripts/config.example.json) · [Лицензия MIT](LICENSE)

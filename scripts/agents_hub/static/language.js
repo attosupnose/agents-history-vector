@@ -1,5 +1,5 @@
 'use strict';
-const uiLanguage = localStorage.getItem('history-language') || (navigator.language.startsWith('ru') ? 'ru' : 'en');
+const uiLanguage = localStorage.getItem('history-language') || 'en';
 const uiEnglish = uiLanguage === 'en';
 const uiLocale = uiEnglish ? 'en-US' : 'ru-RU';
 const translations = {

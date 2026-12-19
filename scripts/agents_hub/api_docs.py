@@ -4,7 +4,7 @@ from . import __version__
 
 def documentation(port):
     base=f'http://127.0.0.1:{port}'
-    example=base+'/api/search?'+urlencode(dict(q='сервис',mode='hybrid',since='2026-09-30T21:00:00.000Z',engines='["claude"]',categories='["user","assistant"]',sort='date_desc',limit=10))
+    example=base+'/api/search?'+urlencode(dict(q='service',mode='hybrid',since='2026-09-30T21:00:00.000Z',engines='["claude"]',categories='["user","assistant"]',sort='date_desc',limit=10))
     return dict(version=__version__,base_url=base,description='Local agent-log search. JSON responses; array query parameters are JSON arrays encoded in the URL.',
                 endpoints={'GET /api/search':'Search messages; returns results, total, total_exact, page_count, offset, has_more, elapsed_ms',
                            'GET /api/project':'Fixed local project directory: path and file URI',
