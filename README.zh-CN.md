@@ -58,4 +58,4 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 
 本地 HTTP API 无需密钥，请仅允许本机访问。请勿公开数据库、日志和导出文件。自动脱敏可能遗漏敏感信息。MCP 客户端可能会将检索到的文本发送给模型服务商。
 
-[俄语 API 指南](API.md) · [config.example.json](config.example.json)
+[俄语 API 指南](API.md) · [config.example.json](config.example.json) · [MIT 许可证](LICENSE)

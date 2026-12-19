@@ -58,4 +58,4 @@ The first command downloads the multilingual model. Repeat the timed indexing st
 
 The local HTTP API has no API key. Keep it on loopback. Treat the database, logs and exports as private. Automatic masking can miss secrets. An MCP client can pass retrieved text to its model provider.
 
-[API guide in Russian](API.md) · [config.example.json](config.example.json)
+[API guide in Russian](API.md) · [config.example.json](config.example.json) · [MIT License](LICENSE)

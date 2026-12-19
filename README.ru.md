@@ -58,4 +58,4 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 
 Локальный HTTP API работает без ключа. Оставьте доступ только с этого компьютера. Храните базу, журналы и выгрузки приватно. Автоматическая маскировка может пропустить секреты. MCP-клиент может передать найденный текст провайдеру модели.
 
-[Руководство по API](API.md) · [config.example.json](config.example.json)
+[Руководство по API](API.md) · [config.example.json](config.example.json) · [Лицензия MIT](LICENSE)
