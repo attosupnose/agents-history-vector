@@ -1,7 +1,7 @@
 'use strict';
 // Shared metadata actions for search cards and full conversation messages.
-const machineLabels={local:'Этот ПК'};
-function machineName(value){return Object.hasOwn(machineLabels,value)?machineLabels[value]:value||'Этот ПК';}
+const machineLabels={local:uiText('Этот ПК')};
+function machineName(value){return Object.hasOwn(machineLabels,value)?machineLabels[value]:value||uiText('Этот ПК');}
 function filterSelection(name){const all=[...document.querySelectorAll('input[name="'+name+'"]')];const chosen=all.filter(el=>el.checked).map(el=>el.value);return chosen.length===all.length?null:chosen;}
 function ensureFilterChoice(name,value,label){
   const existing=[...document.querySelectorAll('input[name="'+name+'"]')];let input=existing.find(el=>el.value===value);
@@ -12,22 +12,22 @@ function ensureFilterChoice(name,value,label){
 }
 function metadataButton(kind,value,label,extra=''){
   const button=node('button','meta-filter '+extra,label+' ▾');button.type='button';button.dataset.facet=kind;button.dataset.value=value;
-  button.title=(kind==='project'?value:label)+' · изменить фильтр поиска';button.setAttribute('aria-haspopup','menu');button.setAttribute('aria-expanded','false');
+  button.title=(kind==='project'?value:label)+uiText(' · изменить фильтр поиска');button.setAttribute('aria-haspopup','menu');button.setAttribute('aria-expanded','false');
   button.addEventListener('click',event=>{event.stopPropagation();openFacetMenu(button,kind,value,label);});return button;
 }
 function messageTags(message){
   const tags=node('div','message-tags');
-  tags.append(metadataButton('project',message.project||'',projectName(message.project),'project-tag'),metadataButton('author',message.role==='user'?'user':'agent',message.role==='user'?'Пользователь':'Агент'));
+  tags.append(metadataButton('project',message.project||'',projectName(message.project),'project-tag'),metadataButton('author',message.role==='user'?'user':'agent',message.role==='user'?uiText('Пользователь'):uiText('Агент')));
   return tags;
 }
-function typeLabel(message){return message.kind==='reasoning'?'Рассуждение':message.kind==='turn_end'?'Конец хода':message.role==='tool'||['tool_call','tool_output'].includes(message.kind)?'Инструмент':message.channel==='final'?'Final':'Сообщение';}
+function typeLabel(message){return message.kind==='reasoning'?uiText('Рассуждение'):message.kind==='turn_end'?uiText('Конец хода'):message.role==='tool'||['tool_call','tool_output'].includes(message.kind)?uiText('Инструмент'):message.channel==='final'?'Final':uiText('Сообщение');}
 const facetMenu=node('div','facet-menu');facetMenu.id='facet-menu';facetMenu.hidden=true;facetMenu.setAttribute('role','menu');document.body.append(facetMenu);
 let facetOpener=null;
 function closeFacetMenu(restoreFocus=false){facetMenu.hidden=true;if(facetOpener){facetOpener.setAttribute('aria-expanded','false');if(restoreFocus&&facetOpener.isConnected)facetOpener.focus();}facetOpener=null;}
 function openFacetMenu(opener,kind,value,label){
   const wasOpen=facetOpener===opener&&!facetMenu.hidden;closeFacetMenu();if(wasOpen)return;
-  facetOpener=opener;opener.setAttribute('aria-expanded','true');facetMenu.replaceChildren(node('div','facet-menu-title',({project:'Проект',engine:'Агент',machine:'Место поиска',author:'Автор'})[kind]+' · '+label));
-  for(const [action,text]of [['only','Искать только: '+label],['exclude','Исключить из поиска'],['add','Добавить к выбранным']]){
+  facetOpener=opener;opener.setAttribute('aria-expanded','true');facetMenu.replaceChildren(node('div','facet-menu-title',({project:uiText('Проект'),engine:uiText('Агент'),machine:uiText('Место поиска'),author:uiText('Автор')})[kind]+' · '+label));
+  for(const [action,text]of [['only',uiText('Искать только: ')+label],['exclude',uiText('Исключить из поиска')],['add',uiText('Добавить к выбранным')]]){
     const button=node('button','facet-action',text);button.type='button';button.setAttribute('role','menuitem');button.dataset.action=action;
     button.addEventListener('click',()=>{closeFacetMenu();applyFacet(kind,value,action);});facetMenu.append(button);
   }
@@ -57,17 +57,17 @@ function applyFacet(kind,value,action){
 }
 function renderQuickSummary(){
   const panel=$('active-filters');panel.replaceChildren();
-  function chip(text,title,remove){const button=node('button','active-filter',text+' ×');button.type='button';button.title=title;button.setAttribute('aria-label','Убрать фильтр '+title);button.addEventListener('click',()=>{remove();renderProjects();resetCollapsed();pendingFilters();});panel.append(button);}
-  for(const project of state.included)chip('Проект: '+projectName(project),project||'Без проекта',()=>state.included.delete(project));
-  for(const project of state.excluded)chip('Без проекта: '+projectName(project),project||'Без проекта',()=>state.excluded.delete(project));
-  for(const sid of state.excludedSessions||[])chip('Без сессии: '+sid,sid,()=>{state.excludedSessions.delete(sid);saveExcludedSessions();syncSessionButtons();});
-  for(const [name,title]of [['engine','агента'],['machine','места'],['search-author','автора']]){
+  function chip(text,title,remove){const button=node('button','active-filter',text+' ×');button.type='button';button.title=title;button.setAttribute('aria-label',uiText('Убрать фильтр ')+title);button.addEventListener('click',()=>{remove();renderProjects();resetCollapsed();pendingFilters();});panel.append(button);}
+  for(const project of state.included)chip(uiText('Проект: ')+projectName(project),project||uiText('Без проекта'),()=>state.included.delete(project));
+  for(const project of state.excluded)chip(uiText('Без проекта: ')+projectName(project),project||uiText('Без проекта'),()=>state.excluded.delete(project));
+  for(const sid of state.excludedSessions||[])chip(uiText('Без сессии: ')+sid,sid,()=>{state.excludedSessions.delete(sid);saveExcludedSessions();syncSessionButtons();});
+  for(const [name,title]of [['engine',uiText('агента')],['machine',uiText('места')],['search-author',uiText('автора')]]){
     for(const input of document.querySelectorAll('input[name="'+name+'"]:not(:checked)')){
-      const label=name==='machine'?machineName(input.value):name==='engine'?(engines[input.value]||input.value):input.value==='user'?'Пользователь':'Агент';
-      chip('Без '+title+': '+label,label,()=>{input.checked=true;});
+      const label=name==='machine'?machineName(input.value):name==='engine'?(engines[input.value]||input.value):input.value==='user'?uiText('Пользователь'):uiText('Агент');
+      chip(uiText('Без ')+title+': '+label,label,()=>{input.checked=true;});
     }
   }
-  if(panel.children.length){const reset=node('button','quiet','Сбросить быстрые фильтры');reset.type='button';reset.addEventListener('click',()=>{state.included.clear();state.excluded.clear();state.excludedSessions.clear();saveExcludedSessions();syncSessionButtons();document.querySelectorAll('input[name="engine"],input[name="machine"],input[name="search-author"]').forEach(el=>el.checked=true);renderProjects();resetCollapsed();pendingFilters();});panel.append(reset);}
+  if(panel.children.length){const reset=node('button','quiet',uiText('Сбросить быстрые фильтры'));reset.type='button';reset.addEventListener('click',()=>{state.included.clear();state.excluded.clear();state.excludedSessions.clear();saveExcludedSessions();syncSessionButtons();document.querySelectorAll('input[name="engine"],input[name="machine"],input[name="search-author"]').forEach(el=>el.checked=true);renderProjects();resetCollapsed();pendingFilters();});panel.append(reset);}
   panel.hidden=!panel.children.length;
 }
 document.addEventListener('pointerdown',event=>{

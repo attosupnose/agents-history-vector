@@ -19,6 +19,8 @@ def documentation(port):
                            'GET /api/status':'Sources, projects, counts, index state and version',
                            'GET /api/health':'Fast index freshness, source states and import-error count; no project or message scan',
                            'GET /api/statistics':'Whole-database counts and normalized usage',
+                           'GET /api/schedule':'Windows task status and index window. Default 03:00–07:00 UTC.',
+                           'POST /api/schedule':{'content_type':'application/json','body':{'operation':'install','start_hour':3,'end_hour':7,'timezone':'UTC'},'operations':'install (UTC or local), remove (operation only)'},
                            'GET /api/sync':'Recent refresh runs, active run ID and previous scheduled log',
                            'GET /api/sync?id=UUID':'Run details and last 128 KiB of its separate log',
                            'POST /api/sync':{'content_type':'application/json','body':{},'result':'202: background refresh started, id returned; 409: another refresh is running. Fixed 240-second budget, bypasses night window.'},

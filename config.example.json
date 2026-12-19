@@ -15,6 +15,6 @@
     ]}
   },
   "port":8765,
-  "schedule_window":{"start_hour":3,"end_hour":7},
-  "vectors":{"device":"cpu","threads":2,"batch_size":32}
+  "schedule_window":{"timezone":"UTC","start_hour":3,"end_hour":7},
+  "vectors":{"device":"cpu","threads":2,"batch_size":32,"require_local_model":true}
 }

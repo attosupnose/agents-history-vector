@@ -65,12 +65,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send(400,{'error':'Некорректный размер или неполное тело запроса'});return
         if not self.local_request():return
         path = urlsplit(self.path).path
-        if path not in ('/api/favorites','/api/sync','/api/project/open'):
+        if path not in ('/api/favorites','/api/sync','/api/project/open','/api/schedule'):
             self.send(404,{'error':'Страница не найдена'});return
         try:
             if self.headers.get_content_type()!='application/json':raise ValueError('Ожидается application/json')
             payload=json.loads(body)
             if not isinstance(payload,dict):raise ValueError('Ожидается объект JSON')
+            if path == '/api/schedule':
+                from .schedule_settings import settings
+                self.send(200, settings(getattr(self.server, 'config', None), payload))
+                return
             if path == '/api/project/open':
                 if payload:raise ValueError('Папка проекта фиксирована; параметры не принимаются')
                 from .local_project import open_project_folder
@@ -105,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
         routes['/paging.css']=('paging.css','text/css; charset=utf-8')
         routes['/session-actions.js']=('session-actions.js','text/javascript; charset=utf-8')
         routes['/session-actions.css']=('session-actions.css','text/css; charset=utf-8')
+        for name in ('language.js','schedule.js'):
+            routes['/'+name]=(name,'text/javascript; charset=utf-8')
         routes['/sync.js']=('sync.js','text/javascript; charset=utf-8')
         routes['/sync.css']=('sync.css','text/css; charset=utf-8')
         routes['/favicon.svg']=('favicon.svg','image/svg+xml')
@@ -120,6 +126,9 @@ class Handler(BaseHTTPRequestHandler):
             if parsed.path in routes:
                 file, mime = routes[parsed.path]
                 self.send(200, (STATIC / file).read_bytes(), mime)
+            elif parsed.path == '/api/schedule':
+                from .schedule_settings import settings
+                self.send(200, settings(getattr(self.server, 'config', None)))
             elif parsed.path == "/api/status":
                 self.send(200, dict(status(self.database),version=__version__))
             elif parsed.path == "/api/health":
@@ -201,6 +210,7 @@ def serve(database, port=8765, config=None):
     server.daemon_threads = True
     if config:
         from .sync_runs import SyncController
+        server.config = config
         server.sync_controller = SyncController(config)
     def warm_model():
         con=None

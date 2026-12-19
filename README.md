@@ -1,11 +1,16 @@
-# Agents Memory
+# Agents History Vector
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
+A searchable archive of past AI coding sessions. Keep the original exchanges and find earlier decisions by keyword or local vector similarity.
+
 Where did we fix that timeout, and did the fix work? Search your Codex, Claude Code and Zcode conversations together. Open the original exchange and check what the user said after the proposed fix.
+
+![Finding a timeout and checking the follow-up in a demo session](docs/search-en.png)
 
 ```mermaid
 flowchart LR
+  L["PC / VPS / VM · SSH"] --> A
   A["Codex / Claude Code / Zcode"] --> B["Incremental import"]
   B --> C[("SQLite")]
   C --> D["Browser and HTTP API"]
@@ -21,7 +26,13 @@ flowchart LR
 
 ## Quick start on Windows
 
-Use Python 3.11+ and PowerShell from the project root. The interface and CLI help are in Russian.
+Run this command in PowerShell from the project directory with Python 3.11+. It creates a virtual environment, installs dependencies, preserves existing configuration and opens the site. Select EN or RU in the header. The browser remembers the choice.
+
+```powershell
+.\install.ps1
+```
+
+Use `-NoStart` to review `config.json` first. Choose **Sync → Start sync** to import. Without a local model, the sample configuration skips vectorization. Alternatively, install manually below.
 
 ```powershell
 python -m venv .venv
@@ -52,6 +63,42 @@ The first command downloads the multilingual model. Repeat the timed indexing st
 ```powershell
 .\.venv\Scripts\python.exe verification\prepare_model.py
 .\.venv\Scripts\python.exe -m agent_logs vectors --max-seconds 240
+```
+
+## One archive across machines
+
+Each agent can have multiple entries in `agents.<agent>.sources`. Combine local folders, mounted backups, another PC, a VPS and virtual machines. The example below belongs in `agents.codex.sources`. Use unique source IDs and a stable `machine` label for each host.
+
+```json
+[
+  {"id":"desktop","type":"local","machine":"local","paths":["~/.codex/sessions","~/.codex/archived_sessions"]},
+  {"id":"vps-codex","type":"ssh","machine":"vps","host":"my-vps","shell":"posix","python":"python3","paths":["~/.codex/sessions"]},
+  {"id":"vm-codex","type":"ssh","machine":"dev-vm","host":"my-vm","shell":"cmd","python":"python","paths":["~/.codex/sessions"]}
+]
+```
+
+For SSH, install Python on the remote host and configure key-based, noninteractive access from the indexing account. Replace the example aliases. Windows guests can use `shell: "cmd"` and `python: "python"`. Optional `virtualbox_vm` checks a local VirtualBox guest before syncing. Keep SSH private keys outside the project. Remote logs are copied locally.
+
+## Automatic indexing and web startup on Windows
+
+Open **Sync → Indexing schedule**. Choose the hours and apply the schedule. The default is **03:00–07:00 UTC**. Local time uses the server clock. A single daily run imports changes and builds vectors until the queue is empty or the window ends. The Windows user must be logged in. Use Disable to remove the task.
+
+![Schedule settings with demo data](docs/sync-en.png)
+
+```json
+{"schedule_window":{"timezone":"UTC","start_hour":3,"end_hour":7}}
+```
+
+CLI alternative after editing `config.json` (`timezone` accepts `UTC` or `local`). Run `install` again to apply changes. Website startup at sign-in is independent and optional.
+
+```powershell
+.\.venv\Scripts\python.exe -m agent_logs schedule install
+.\.venv\Scripts\python.exe -m agent_logs schedule status
+# .\.venv\Scripts\python.exe -m agent_logs schedule remove
+
+.\autostart.ps1 install
+.\autostart.ps1 status
+# .\autostart.ps1 remove
 ```
 
 ## Privacy

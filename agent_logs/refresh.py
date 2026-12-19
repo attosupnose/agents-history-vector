@@ -49,7 +49,12 @@ def _refresh(config,max_seconds=240,progress=None,scheduled_log=None):
         if scheduled_log:
             permitted=admission(config)
             remaining=min(remaining,permitted['remaining_seconds']) if permitted['allowed'] else 0
-        if remaining>5:
+        needs_model = config.get('vectors', {}).get('require_local_model', False)
+        if needs_model and not any((Path(config['database']).parent / 'models').rglob('*.onnx')):
+            result['vectors'] = dict(status='model_missing', units_added=0)
+            if progress:
+                progress(dict(stage='vectors', status='model_missing'))
+        elif remaining>5:
             from .vectors import index_vectors
             if progress:progress(dict(stage='vectors',status='starting',device=config.get('vectors',{}).get('device','cpu')))
             phase=time.monotonic()

@@ -2,12 +2,12 @@
 (() => {
 const bar = document.createElement('div');
 bar.className = 'project-location';
-bar.setAttribute('aria-label', 'Папка проекта на диске');
+bar.setAttribute('aria-label', uiText('Папка проекта на диске'));
 const label = document.createElement('span');
-label.textContent = 'Папка проекта:';
+label.textContent = uiText('Папка проекта:');
 const link = document.createElement('a');
 link.className = 'project-folder-link';
-link.title = 'Открыть папку проекта в Проводнике на этом ПК';
+link.title = uiText('Открыть папку проекта в Проводнике на этом ПК');
 const status = document.createElement('span');
 status.className = 'project-folder-status';
 status.setAttribute('role', 'status');
@@ -22,14 +22,14 @@ link.addEventListener('click', async event => {
   if (opening) return;
   opening = true;
   link.setAttribute('aria-disabled', 'true');
-  status.textContent = 'Открываем…';
+  status.textContent = uiText('Открываем…');
   try {
     const response = await fetch('/api/project/open', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Не удалось открыть папку');
-    status.textContent = 'Открыто в Проводнике';
+    if (!response.ok) throw new Error(result.error || uiText('Не удалось открыть папку'));
+    status.textContent = uiText('Открыто в Проводнике');
   } catch (error) {
     status.textContent = error.message;
   } finally {
@@ -39,7 +39,7 @@ link.addEventListener('click', async event => {
 });
 fetch('/api/project').then(async response => {
   const project = await response.json();
-  if (!response.ok) throw new Error(project.error || 'Не удалось получить путь проекта');
+  if (!response.ok) throw new Error(project.error || uiText('Не удалось получить путь проекта'));
   link.textContent = project.path;
   link.href = project.uri;
 }).catch(error => { status.textContent = error.message; });

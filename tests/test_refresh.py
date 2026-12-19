@@ -7,25 +7,35 @@ from agent_logs.scheduler import schedule
 from agent_logs.night_schedule import admission,next_boundary
 
 class RefreshTest(unittest.TestCase):
-    def test_window_is_moscow_time_and_boundaries_are_exclusive_at_seven(self):
-        for utc_hour,minute,allowed in [(23,59,False),(0,0,True),(3,59,True),(4,0,False),(18,0,False)]:
+    def test_text_sync_without_downloaded_model(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = dict(database=str(Path(folder)/'test.db'),sources=[],
+                          vectors=dict(require_local_model=True))
+            with patch('agent_logs.vectors.index_vectors') as vectors:
+                result = refresh(config)
+            self.assertEqual(result['vectors']['status'], 'model_missing')
+            self.assertEqual(result['status'], 'completed')
+            vectors.assert_not_called()
+
+    def test_window_is_utc_and_boundaries_are_exclusive_at_seven(self):
+        for utc_hour,minute,allowed in [(23,59,False),(2,59,False),(3,0,True),(6,59,True),(7,0,False),(18,0,False)]:
             value=admission({},datetime(2026,10,16,utc_hour,minute,tzinfo=timezone.utc))
             self.assertEqual(value['allowed'],allowed)
-        self.assertTrue(next_boundary({},datetime(2026,10,16,18,tzinfo=timezone.utc)).endswith('T03:00:00+03:00'))
+        self.assertTrue(next_boundary({},datetime(2026,10,16,18,tzinfo=timezone.utc)).endswith('T03:00:00+00:00'))
         self.assertTrue(next_boundary({},datetime(2026,10,16,18,tzinfo=timezone.utc)).startswith('2026-10-17'))
 
     def test_daytime_scheduled_run_does_not_import_or_load_vectors(self):
         with tempfile.TemporaryDirectory() as temp:
             path=Path(temp)/'task.log'
-            with patch('agent_logs.refresh.admission',return_value=dict(allowed=False,window='03:00–07:00 МСК',remaining_seconds=0)),patch('agent_logs.refresh.ingest') as importer,patch('agent_logs.vectors.index_vectors') as vectors:
+            with patch('agent_logs.refresh.admission',return_value=dict(allowed=False,window='03:00–07:00 UTC',remaining_seconds=0)),patch('agent_logs.refresh.ingest') as importer,patch('agent_logs.vectors.index_vectors') as vectors:
                 result=refresh({},scheduled_log=path)
             self.assertEqual(result['status'],'outside_window');importer.assert_not_called();vectors.assert_not_called()
             self.assertEqual(len(path.read_text(encoding='utf-8').splitlines()),1)
             self.assertIn('пропуск=',path.read_text(encoding='utf-8'))
 
     def test_manual_run_bypasses_window_and_boundary_stops_vector_start(self):
-        permitted=dict(allowed=True,window='03:00–07:00 МСК',remaining_seconds=30)
-        denied=dict(allowed=False,window='03:00–07:00 МСК',remaining_seconds=0)
+        permitted=dict(allowed=True,window='03:00–07:00 UTC',remaining_seconds=30)
+        denied=dict(allowed=False,window='03:00–07:00 UTC',remaining_seconds=0)
         with patch('agent_logs.refresh.admission') as gate,patch('agent_logs.refresh.ingest',return_value=dict(status='completed')) as importer,patch('agent_logs.vectors.index_vectors',return_value=dict(status='completed')) as vectors:
             refresh({})
             gate.assert_not_called();importer.assert_called_once();vectors.assert_called_once()
@@ -63,7 +73,7 @@ class RefreshTest(unittest.TestCase):
         self.assertIn('-Daily',script);self.assertIn('--max-seconds 14400',script)
         self.assertNotIn('-RepetitionInterval',script);self.assertNotIn('$trigger.Repetition',script)
         self.assertIn('-Minutes 245',script);self.assertNotIn('-StartWhenAvailable',script)
-        self.assertIn('03:00 МСК',script);self.assertIn('07:00',script);self.assertIn('+03:00',script)
+        self.assertIn('03:00 UTC',script);self.assertIn('07:00',script);self.assertIn('+00:00',script)
 
     def test_single_nightly_run_uses_remaining_window_and_stops_when_queue_done(self):
         with tempfile.TemporaryDirectory() as temp:

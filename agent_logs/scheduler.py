@@ -3,9 +3,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from .night_schedule import window_hours,next_boundary
+from .night_schedule import window_hours,next_boundary,zone
 
-TASK_NAME = "AgentLogsSearch-Index"
+TASK_NAME = "AgentsHistoryVector-Index"
 
 
 def literal(value):
@@ -19,7 +19,7 @@ def schedule(config, operation="install"):
     owner = "AgentLogsSearch managed task: " + config["config_path"]
     log_path=root/'data/scheduled-index.log'
     start_hour,end_hour=window_hours(config)
-    description = owner+f'\nОдин запуск в {start_hour:02d}:00 МСК (UTC+03:00). Импорт и векторизация до пустой очереди либо {end_hour:02d}:00; скрытый pythonw.exe. Дневные пропуски не догоняются.\nРучной запуск днём: '+str(root/'Обновить-индекс.ps1')+'\nЛог: '+str(log_path)+'\nПоследние 10 строк: старт, итог, длительности импорта/векторов, устройство, расчёт и ошибки.\nREADME: '+str(root/'README.md')
+    description = owner+f'\nОдин запуск в {start_hour:02d}:00 {zone(config)}. Импорт и векторизация до пустой очереди либо {end_hour:02d}:00; скрытый pythonw.exe. Дневные пропуски не догоняются.\nРучной запуск днём: '+str(root/'Обновить-индекс.ps1')+'\nЛог: '+str(log_path)+'\nПоследние 10 строк: старт, итог, длительности импорта/векторов, устройство, расчёт и ошибки.\nREADME: '+str(root/'README.md')
     common = f"""
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8

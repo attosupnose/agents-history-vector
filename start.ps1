@@ -18,7 +18,9 @@ $url = "http://127.0.0.1:$Port"
 function Test-AgentLogsServer {
     try {
         $info = Invoke-RestMethod -Uri "$url/api/help" -TimeoutSec 2
-        return ($info.description -like 'Local agent-log search.*')
+        if ($info.description -notlike 'Local agent-log search.*') { return $false }
+        $project = Invoke-RestMethod -Uri "$url/api/project" -TimeoutSec 2
+        return ($project.path -eq $PSScriptRoot)
     }
     catch { return $false }
 }
