@@ -2,21 +2,22 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-Долговременный архив диалогов с ИИ-агентами. Ищите прошлые решения по словам или близости векторов и проверяйте результат по исходной переписке.
+Codex хранит сессии в одной папке, Claude Code в другой. А разговор, в котором удалось исправить ошибку, мог остаться на ноутбуке, виртуалке или VPS. **Agents History Vector собирает переписку в один локальный файл SQLite** — `data/agent-logs.db`. Искать можно сразу по всему архиву, даже если вы забыли, на каком компьютере и с каким агентом обсуждали задачу.
 
-Где мы исправляли тайм-аут и помогла ли правка? Найдите обсуждение сразу в Codex, Claude Code и Zcode. Откройте исходную переписку и проверьте, что пользователь написал после предложенного решения.
-
-![Поиск тайм-аута и проверка результата на демонстрационной переписке](docs/search-ru.png)
+Импортёр дочитывает новые записи и сохраняет исходные журналы без изменений. Найдите фразу или похожее по смыслу обсуждение с помощью локальных векторов. Откройте соседние сообщения и проверьте, помогло ли решение. Модель и SSH-кеш хранятся отдельно от базы.
 
 ```mermaid
 flowchart LR
-  L["PC / VPS / VM · SSH"] --> A
-  A["Codex / Claude Code / Zcode"] --> B["Импорт изменений"]
-  B --> C[("SQLite")]
-  C --> D["Браузер и HTTP API"]
-  C --> E["CLI"]
-  C --> F["MCP только для чтения"]
+  A["Папки и архивы на ПК"] --> C["Импорт изменений"]
+  B["ВМ или VPS по SSH"] --> C
+  C --> D[("Один архив SQLite<br/>agent-logs.db")]
+  D --> E["Поиск по тексту и векторам"]
+  E --> F["Web · CLI · HTTP API · MCP"]
 ```
+
+[Источники и SSH](docs/SOURCES.md) · [Резервирование и перенос](docs/OPERATIONS.md) · [API + MCP](docs/API-MCP.md)
+
+![Поиск тайм-аута и проверка результата на демонстрационной переписке](docs/images/search-ru.png)
 
 ## Что даёт Agents History Vector
 
@@ -36,22 +37,22 @@ flowchart LR
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
+.\.venv\Scripts\python.exe -m pip install -r scripts\requirements.txt
+if (-not (Test-Path config.json)) { Copy-Item scripts\config.example.json config.json }
 ```
 
 В `config.json` оставьте только нужные источники и проверьте пути. Источники SSH по умолчанию выключены.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs index
-.\.venv\Scripts\python.exe -m agent_logs serve
+.\.venv\Scripts\python.exe -m scripts index
+.\.venv\Scripts\python.exe -m scripts serve
 ```
 
 Откройте [веб-интерфейс](http://127.0.0.1:8765). Для остановки нажмите Ctrl+C. После новых бесед повторите `index`. Во второй консоли попробуйте запрос с фразой из вашей истории.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs investigate "timeout" --limit 3
-.\.venv\Scripts\python.exe -m agent_logs health
+.\.venv\Scripts\python.exe -m scripts investigate "timeout" --limit 3
+.\.venv\Scripts\python.exe -m scripts health
 ```
 
 Если последняя запись JSONL не заканчивается переводом строки, импортёр ждёт завершения записи. Когда программа допишет строку, повторите `index`.
@@ -61,8 +62,8 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 Первая команда скачивает многоязычную модель. Повторяйте вторую команду, чтобы постепенно обработать всю историю. Во время индексации доступен текстовый поиск.
 
 ```powershell
-.\.venv\Scripts\python.exe verification\prepare_model.py
-.\.venv\Scripts\python.exe -m agent_logs vectors --max-seconds 240
+.\.venv\Scripts\python.exe scripts\prepare_model.py
+.\.venv\Scripts\python.exe -m scripts vectors --max-seconds 240
 ```
 
 ## Один архив для разных компьютеров
@@ -83,7 +84,7 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 
 Откройте **Синхронизация → Расписание индексации**. Выберите часы и нажмите **Установить расписание**. По умолчанию окно **03:00–07:00 UTC**. В режиме местного времени используются часы сервера. Раз в день задача импортирует изменения и строит векторы до опустошения очереди или конца окна. Пользователь должен войти в Windows. Кнопка **Отключить** удаляет задание.
 
-![Настройка расписания на демонстрационных данных](docs/sync-ru.png)
+![Настройка расписания на демонстрационных данных](docs/images/sync-ru.png)
 
 ```json
 {"schedule_window":{"timezone":"UTC","start_hour":3,"end_hour":7}}
@@ -92,17 +93,17 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 Альтернатива через CLI после правки `config.json` (`timezone` принимает `UTC` или `local`). Повторите `install`, чтобы применить изменения. Автозапуск сайта при входе настраивается отдельно и по желанию.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs schedule install
-.\.venv\Scripts\python.exe -m agent_logs schedule status
-# .\.venv\Scripts\python.exe -m agent_logs schedule remove
+.\.venv\Scripts\python.exe -m scripts schedule install
+.\.venv\Scripts\python.exe -m scripts schedule status
+# .\.venv\Scripts\python.exe -m scripts schedule remove
 
-.\autostart.ps1 install
-.\autostart.ps1 status
-# .\autostart.ps1 remove
+.\scripts\autostart.ps1 install
+.\scripts\autostart.ps1 status
+# .\scripts\autostart.ps1 remove
 ```
 
 ## Конфиденциальность
 
 Локальный HTTP API работает без ключа. Оставьте доступ только с этого компьютера. Храните базу, журналы и выгрузки приватно. Автоматическая маскировка может пропустить секреты. MCP-клиент может передать найденный текст провайдеру модели.
 
-[Руководство по API](API.md) · [config.example.json](config.example.json) · [Лицензия MIT](LICENSE)
+[API + MCP](docs/API-MCP.md) · [config.example.json](scripts/config.example.json) · [Лицензия MIT](LICENSE)

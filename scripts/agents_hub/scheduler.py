@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from .config import ROOT
 from .night_schedule import window_hours,next_boundary,zone
 
 TASK_NAME = "AgentsHistoryVector-Index"
@@ -15,11 +16,11 @@ def literal(value):
 def schedule(config, operation="install"):
     if os.name != "nt":
         raise RuntimeError("Планировщик поддерживается только на Windows")
-    root = Path(__file__).resolve().parent.parent
+    root = ROOT
     owner = "AgentLogsSearch managed task: " + config["config_path"]
     log_path=root/'data/scheduled-index.log'
     start_hour,end_hour=window_hours(config)
-    description = owner+f'\nОдин запуск в {start_hour:02d}:00 {zone(config)}. Импорт и векторизация до пустой очереди либо {end_hour:02d}:00; скрытый pythonw.exe. Дневные пропуски не догоняются.\nРучной запуск днём: '+str(root/'Обновить-индекс.ps1')+'\nЛог: '+str(log_path)+'\nПоследние 10 строк: старт, итог, длительности импорта/векторов, устройство, расчёт и ошибки.\nREADME: '+str(root/'README.md')
+    description = owner+f'\nОдин запуск в {start_hour:02d}:00 {zone(config)}. Импорт и векторизация до пустой очереди либо {end_hour:02d}:00; скрытый pythonw.exe. Дневные пропуски не догоняются.\nРучной запуск днём: '+str(root/'scripts'/'refresh.ps1')+'\nЛог: '+str(log_path)+'\nПоследние 10 строк: старт, итог, длительности импорта/векторов, устройство, расчёт и ошибки.\nREADME: '+str(root/'README.md')
     common = f"""
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -32,7 +33,7 @@ if ($existing -and $existing.Description.Split([char]10)[0].TrimEnd([char]13) -n
     if operation == "install":
         executable=Path(sys.executable).with_name('pythonw.exe')
         if not executable.exists():raise RuntimeError('pythonw.exe отсутствует в выбранном окружении')
-        arguments = subprocess.list2cmdline(["-m", "agent_logs", "--config", config["config_path"], "refresh", "--max-seconds", str((end_hour-start_hour)*3600),'--scheduled-log',str(log_path)])
+        arguments = subprocess.list2cmdline(["-m", "scripts", "--config", config["config_path"], "refresh", "--max-seconds", str((end_hour-start_hour)*3600),'--scheduled-log',str(log_path)])
         body = f"""
 $action = New-ScheduledTaskAction -Execute {literal(executable)} -Argument {literal(arguments)} -WorkingDirectory {literal(root)}
 $trigger = New-ScheduledTaskTrigger -Daily -At '{start_hour:02d}:00'

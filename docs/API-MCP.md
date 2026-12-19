@@ -1,4 +1,6 @@
-# API истории агентов
+# API + MCP · Agents History Vector
+
+Команды выполняются из корня проекта. [Настройка источников](SOURCES.md) · [Резервная копия и перенос](OPERATIONS.md)
 
 HTTP API работает в том же процессе, что и интерфейс. Базовый адрес:
 **`http://127.0.0.1:8765`**. Ответы — JSON в UTF-8; ключ API для локального доступа
@@ -20,11 +22,11 @@ Invoke-RestMethod "$base/api/help"
 
 ```powershell
 # Из корня проекта
-.\.venv\Scripts\python.exe -m agent_logs serve
+.\.venv\Scripts\python.exe -m scripts serve
 ```
 
-Сервер работает до Ctrl+C. Новая установка и CPU-окружение описаны в [README](README.md).
-Для фонового запуска в Windows используй `.\start.ps1 -NoBrowser`.
+Сервер работает до Ctrl+C. Новая установка и CPU-окружение описаны в [README](../README.ru.md).
+Для фонового запуска в Windows используй `.\scripts\start.ps1 -NoBrowser`.
 
 MCP `agentsMemory` и CLI читают SQLite напрямую и работают даже при выключенном
 веб-сервере; HTTP API в этом случае недоступен. Импорт имеет отдельное расписание.
@@ -430,26 +432,26 @@ HTTP 409. Проверка отмены происходит между опер
 CLI работает напрямую с той же базой и возвращает JSON; HTTP-сервер ему не нужен:
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs search 'mono' --mode words --agent claude --sort date_desc --limit 10
-.\.venv\Scripts\python.exe -m agent_logs message 123 --start 0
-.\.venv\Scripts\python.exe -m agent_logs context 123
-.\.venv\Scripts\python.exe -m agent_logs final 123
-.\.venv\Scripts\python.exe -m agent_logs session 'claude:UUID' --page 0
+.\.venv\Scripts\python.exe -m scripts search 'mono' --mode words --agent claude --sort date_desc --limit 10
+.\.venv\Scripts\python.exe -m scripts message 123 --start 0
+.\.venv\Scripts\python.exe -m scripts context 123
+.\.venv\Scripts\python.exe -m scripts final 123
+.\.venv\Scripts\python.exe -m scripts session 'claude:UUID' --page 0
 ```
 
-`python -m agent_logs --help` и `<команда> --help` перечисляют аргументы.
+`python -m scripts --help` и `<команда> --help` перечисляют аргументы.
 HTTP и CLI имеют разные наборы параметров; HTTP-возможности описаны выше.
 
-Обновление базы: `python -m agent_logs refresh --max-seconds 240` возвращает JSON
+Обновление базы: `python -m scripts refresh --max-seconds 240` возвращает JSON
 с `import.source_results` (файлы/записи/время по источникам),
 `vectors.machine_results` (сообщения/векторы по машинам) и `timings`.
-Для чтения человеком добавь `--text`; ручной [скрипт](Обновить-индекс.ps1)
+Для чтения человеком добавь `--text`; ручной [скрипт](../scripts/refresh.ps1)
 уже использует этот формат и дублирует его в `data/manual-refresh.log`.
 
 MCP-адаптер доступен как локальный процесс только для чтения:
 
 ```powershell
-.\.venv\Scripts\python.exe .\mcp_server.py
+.\.venv\Scripts\python.exe .\scripts\mcp_server.py
 ```
 
 Он предоставляет `investigate_history`, `read_history_message`,
@@ -462,6 +464,6 @@ MCP-адаптер доступен как локальный процесс т�
 Те же операции без MCP:
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs health
-.\.venv\Scripts\python.exe -m agent_logs investigate 'перетаскивание окон' --limit 5
+.\.venv\Scripts\python.exe -m scripts health
+.\.venv\Scripts\python.exe -m scripts investigate 'перетаскивание окон' --limit 5
 ```

@@ -10,10 +10,10 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from agent_logs.ingest import index_lock
-from agent_logs.refresh import refresh
-from agent_logs.sync_runs import SyncController, SyncRuns
-from agent_logs.web import Handler
+from scripts.agents_hub.ingest import index_lock
+from scripts.agents_hub.refresh import refresh
+from scripts.agents_hub.sync_runs import SyncController, SyncRuns
+from scripts.agents_hub.web import Handler
 
 
 class SyncRunsTest(unittest.TestCase):
@@ -31,9 +31,9 @@ class SyncRunsTest(unittest.TestCase):
         return {'status':'completed', 'messages_added':3, 'errors':0}
 
     def test_manual_and_scheduled_refresh_persist_separate_logs_and_results(self):
-        with patch('agent_logs.refresh.ingest',side_effect=self.fake_import), \
-             patch('agent_logs.vectors.index_vectors',return_value={'status':'completed','units_added':2}), \
-             patch('agent_logs.refresh.admission',return_value={'allowed':True,'remaining_seconds':240}):
+        with patch('scripts.agents_hub.refresh.ingest',side_effect=self.fake_import), \
+             patch('scripts.agents_hub.vectors.index_vectors',return_value={'status':'completed','units_added':2}), \
+             patch('scripts.agents_hub.refresh.admission',return_value={'allowed':True,'remaining_seconds':240}):
             refresh(self.config)
             refresh(self.config,scheduled_log=self.root / 'scheduled-index.log')
         history = SyncRuns(self.config['database']).recent()
@@ -50,7 +50,7 @@ class SyncRunsTest(unittest.TestCase):
         self.assertFalse((self.root/'server.log').exists())
 
     def test_error_is_in_own_log_and_history_then_lock_is_released(self):
-        with patch('agent_logs.refresh.ingest',side_effect=RuntimeError('broken source')):
+        with patch('scripts.agents_hub.refresh.ingest',side_effect=RuntimeError('broken source')):
             with self.assertRaisesRegex(RuntimeError,'broken source'):
                 refresh(self.config)
         run = self.store.recent()['runs'][0]
@@ -60,8 +60,8 @@ class SyncRunsTest(unittest.TestCase):
             self.assertTrue(acquired)
 
     def test_daytime_scheduled_skip_is_visible_without_import(self):
-        with patch('agent_logs.refresh.admission',return_value={'allowed':False,'remaining_seconds':0,'window':'03–07'}), \
-             patch('agent_logs.refresh.ingest') as importer:
+        with patch('scripts.agents_hub.refresh.admission',return_value={'allowed':False,'remaining_seconds':0,'window':'03–07'}), \
+             patch('scripts.agents_hub.refresh.ingest') as importer:
             refresh(self.config,scheduled_log=self.root/'scheduled-index.log')
         importer.assert_not_called()
         self.assertEqual(self.store.recent()['runs'][0]['status'],'outside_window')
@@ -86,7 +86,7 @@ class SyncRunsTest(unittest.TestCase):
 
     def test_busy_refresh_does_not_overlap_import_or_add_phantom_run(self):
         run_id = self.store.begin('scheduled')
-        with index_lock(self.store.database), patch('agent_logs.refresh.ingest') as importer:
+        with index_lock(self.store.database), patch('scripts.agents_hub.refresh.ingest') as importer:
             result = refresh(self.config)
             self.assertEqual(result,{'status':'already_running','active':run_id})
             importer.assert_not_called()
@@ -99,7 +99,7 @@ class SyncRunsTest(unittest.TestCase):
             con.execute('INSERT INTO runs VALUES(?,?,?,?,?)',(i,when,when,'completed',json.dumps({'messages_added':i,'elapsed_seconds':2})))
         con.commit();con.close()
         before=Path(self.config['database']).read_bytes()
-        with patch('agent_logs.sync_runs.stamp',return_value='2026-10-25T17:36:59+03:00'):
+        with patch('scripts.agents_hub.sync_runs.stamp',return_value='2026-10-25T17:36:59+03:00'):
             run_id=self.store.begin('ui')
             self.store.finish(run_id,{'status':'completed','import':{'run_id':3,'messages_added':3}})
         pages=[self.store.recent(page,1) for page in range(3)]
@@ -154,8 +154,8 @@ class SyncRunsTest(unittest.TestCase):
         def start(headers=None):
             return urlopen(Request(base+'/api/sync',data=b'{}',headers=headers or {'Content-Type':'application/json'}),timeout=8)
         try:
-            with patch('agent_logs.refresh.ingest',side_effect=slow_import), \
-                 patch('agent_logs.vectors.index_vectors',return_value={'status':'completed','units_added':0}):
+            with patch('scripts.agents_hub.refresh.ingest',side_effect=slow_import), \
+                 patch('scripts.agents_hub.vectors.index_vectors',return_value={'status':'completed','units_added':0}):
                 with self.assertRaises(HTTPError) as bad_origin:
                     start({'Content-Type':'application/json','Origin':'https://example.org'})
                 self.assertEqual(bad_origin.exception.code,403)

@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_logs.ingest import ingest
-from agent_logs.search import context,search,read_message
+from scripts.agents_hub.ingest import ingest
+from scripts.agents_hub.search import context,search,read_message
 
 
 class ZcodeTest(unittest.TestCase):
@@ -68,7 +68,7 @@ class ZcodeTest(unittest.TestCase):
         self.src.execute('PRAGMA journal_mode=WAL')
         first=ingest(self.config)
         self.assertEqual(next(r for r in first['source_results'] if r['agent']=='zcode')['new_files'],1)
-        with patch('agent_logs.zcode.import_database',side_effect=AssertionError('Unchanged database should not be reparsed')):
+        with patch('scripts.agents_hub.zcode.import_database',side_effect=AssertionError('Unchanged database should not be reparsed')):
             self.assertTrue(ingest(self.config)['zcode_database_unchanged'])
         self.src.execute('UPDATE part SET data=? WHERE id=?',(json.dumps({'type':'text','text':'changed in WAL'}),'one-a-part'))
         self.src.commit();changed=ingest(self.config)

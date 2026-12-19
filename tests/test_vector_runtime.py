@@ -1,8 +1,8 @@
 import tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from agent_logs.db import initialize,connect
-from agent_logs.vectors import configure_runtime,runtime_for,model_for
+from scripts.agents_hub.db import initialize,connect
+from scripts.agents_hub.vectors import configure_runtime,runtime_for,model_for
 
 class RuntimeTest(unittest.TestCase):
     def setUp(self):

@@ -9,8 +9,8 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 from uuid import uuid4
 
-from agent_logs.requests import SearchRequests, SearchCancelled
-from agent_logs.web import Handler
+from scripts.agents_hub.requests import SearchRequests, SearchCancelled
+from scripts.agents_hub.web import Handler
 
 
 class SearchControlTest(unittest.TestCase):
@@ -37,13 +37,13 @@ class SearchControlTest(unittest.TestCase):
             try:urlopen(base+'/api/search?q=x&request_id='+key,timeout=5)
             except HTTPError as exc:result.append((exc.code,json.load(exc)))
         try:
-            with patch('agent_logs.web.search',side_effect=slow):
+            with patch('scripts.agents_hub.web.search',side_effect=slow):
                 client=threading.Thread(target=request);client.start()
                 self.assertTrue(started.wait(2))
                 with urlopen(base+'/api/search/cancel?request_id='+key,timeout=2) as response:self.assertTrue(json.load(response)['cancelled'])
                 client.join(2);self.assertFalse(client.is_alive())
             self.assertEqual(result[0][0],409)
-            with patch('agent_logs.web.search',side_effect=Exception('unexpected')),patch('agent_logs.web.logging.exception') as logged:
+            with patch('scripts.agents_hub.web.search',side_effect=Exception('unexpected')),patch('scripts.agents_hub.web.logging.exception') as logged:
                 with self.assertRaises(HTTPError) as caught:urlopen(base+'/api/search?q=x',timeout=2)
                 self.assertEqual(caught.exception.code,500)
                 logged.assert_called_once()

@@ -1,11 +1,11 @@
 import json,tempfile,unittest
 from pathlib import Path
 
-from agent_logs.db import connect
-from agent_logs.ingest import ingest
-from agent_logs.search import context,search,read_message
-from agent_logs.statistics import statistics
-from agent_logs.usage import codex_delta,normalize
+from scripts.agents_hub.db import connect
+from scripts.agents_hub.ingest import ingest
+from scripts.agents_hub.search import context,search,read_message
+from scripts.agents_hub.statistics import statistics
+from scripts.agents_hub.usage import codex_delta,normalize
 
 
 class ClaudeUsageTest(unittest.TestCase):
@@ -63,8 +63,8 @@ class ClaudeUsageTest(unittest.TestCase):
         finally:con.close()
 
     def test_launch_folder_and_favorite_title_survive_cwd_changes_and_v8_migration(self):
-        from agent_logs.favorites import set_favorite,favorites
-        from agent_logs.db import initialize
+        from scripts.agents_hub.favorites import set_favorite,favorites
+        from scripts.agents_hub.db import initialize
         first=self.entry('user','first','launch marker');first['cwd']='D:/repo'
         last=self.entry('assistant','last','later marker');last['cwd']='D:/repo/sample-app'
         self.write([first,last]);ingest(self.config)

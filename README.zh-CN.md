@@ -2,21 +2,22 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-长期保存 AI 编程助手的历史对话。通过关键词或本地向量相似度找回过去的决策，并查看原始对话中的后续反馈。
+Codex 和 Claude Code 将会话保存在不同的目录中。上次解决问题的对话可能还留在笔记本电脑、虚拟机或 VPS 上。**Agents History Vector 将分散的对话汇集到一个本地 SQLite 文件** `data/agent-logs.db`。即使忘了当时用的是哪台设备或哪个助手，也能搜索全部历史记录。
 
-上次在哪里修复了超时问题？修复生效了吗？一次搜索即可查找 Codex、Claude Code 和 Zcode 的对话。打开原始记录，查看用户在收到解决方案后的反馈。
-
-![在示例对话中查找超时问题及后续反馈](docs/search-en.png)
+程序增量读取新记录，保留原始日志。你可以按关键词查找，也可以使用本地向量搜索语义相近的讨论，再查看上下文确认方案是否有效。模型和 SSH 缓存单独存放。
 
 ```mermaid
 flowchart LR
-  L["PC / VPS / VM · SSH"] --> A
-  A["Codex / Claude Code / Zcode"] --> B["增量导入"]
-  B --> C[("SQLite")]
-  C --> D["浏览器与 HTTP API"]
-  C --> E["CLI"]
-  C --> F["只读 MCP"]
+  A["本地目录和备份"] --> C["增量导入"]
+  B["通过 SSH 连接虚拟机或 VPS"] --> C
+  C --> D[("单个 SQLite 归档文件<br/>agent-logs.db")]
+  D --> E["文本与向量搜索"]
+  E --> F["Web · CLI · HTTP API · MCP"]
 ```
+
+[数据源与 SSH](docs/SOURCES.md) · [备份与迁移](docs/OPERATIONS.md) · [API + MCP](docs/API-MCP.md)
+
+![在示例对话中查找超时问题及后续反馈](docs/images/search-en.png)
 
 ## 为什么使用 Agents History Vector
 
@@ -36,22 +37,22 @@ flowchart LR
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
+.\.venv\Scripts\python.exe -m pip install -r scripts\requirements.txt
+if (-not (Test-Path config.json)) { Copy-Item scripts\config.example.json config.json }
 ```
 
 编辑 `config.json`，仅保留要索引的数据源，并检查路径。SSH 数据源默认关闭。
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs index
-.\.venv\Scripts\python.exe -m agent_logs serve
+.\.venv\Scripts\python.exe -m scripts index
+.\.venv\Scripts\python.exe -m scripts serve
 ```
 
 打开[网页界面](http://127.0.0.1:8765)，按 Ctrl+C 停止服务。有新对话时再次运行 `index`。在另一个终端中尝试以下命令，把查询词替换成对话中的短语。
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs investigate "timeout" --limit 3
-.\.venv\Scripts\python.exe -m agent_logs health
+.\.venv\Scripts\python.exe -m scripts investigate "timeout" --limit 3
+.\.venv\Scripts\python.exe -m scripts health
 ```
 
 如果 JSONL 的最后一条记录没有以换行符结尾，导入程序会等待写入完成。写入换行符后，请再次运行 `index`。
@@ -61,8 +62,8 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 第一条命令下载多语言模型。重复运行第二条命令，逐步为更多消息建立向量索引。此时仍可使用文本搜索。
 
 ```powershell
-.\.venv\Scripts\python.exe verification\prepare_model.py
-.\.venv\Scripts\python.exe -m agent_logs vectors --max-seconds 240
+.\.venv\Scripts\python.exe scripts\prepare_model.py
+.\.venv\Scripts\python.exe -m scripts vectors --max-seconds 240
 ```
 
 ## 跨设备归档
@@ -83,7 +84,7 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 
 打开 **Sync → Indexing schedule**，选择时间并点击 **Apply schedule**。默认时段为 **03:00–07:00 UTC**，也可选择服务器本地时间。每天运行一次，导入变更并建立向量索引，直到队列清空或时段结束。Windows 用户需要保持登录。点击 **Disable** 删除任务。
 
-![示例数据的计划设置](docs/sync-en.png)
+![示例数据的计划设置](docs/images/sync-en.png)
 
 ```json
 {"schedule_window":{"timezone":"UTC","start_hour":3,"end_hour":7}}
@@ -92,17 +93,17 @@ if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
 也可编辑 `config.json` 后使用命令行（`timezone` 可选 `UTC` 或 `local`）。修改后再次运行 `install`。登录时自动启动网页服务是独立的可选功能。
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs schedule install
-.\.venv\Scripts\python.exe -m agent_logs schedule status
-# .\.venv\Scripts\python.exe -m agent_logs schedule remove
+.\.venv\Scripts\python.exe -m scripts schedule install
+.\.venv\Scripts\python.exe -m scripts schedule status
+# .\.venv\Scripts\python.exe -m scripts schedule remove
 
-.\autostart.ps1 install
-.\autostart.ps1 status
-# .\autostart.ps1 remove
+.\scripts\autostart.ps1 install
+.\scripts\autostart.ps1 status
+# .\scripts\autostart.ps1 remove
 ```
 
 ## 隐私
 
 本地 HTTP API 无需密钥，请仅允许本机访问。请勿公开数据库、日志和导出文件。自动脱敏可能遗漏敏感信息。MCP 客户端可能会将检索到的文本发送给模型服务商。
 
-[俄语 API 指南](API.md) · [config.example.json](config.example.json) · [MIT 许可证](LICENSE)
+[API + MCP](docs/API-MCP.md) · [config.example.json](scripts/config.example.json) · [MIT 许可证](LICENSE)

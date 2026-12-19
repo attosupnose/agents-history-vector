@@ -9,11 +9,11 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from agent_logs.db import backup, connect
-from agent_logs.ingest import index_lock, ingest
-from agent_logs.redact import redact
-from agent_logs.search import context, final_answer, read_message, search, session_page, status
-from agent_logs.web import Handler
+from scripts.agents_hub.db import backup, connect
+from scripts.agents_hub.ingest import index_lock, ingest
+from scripts.agents_hub.redact import redact
+from scripts.agents_hub.search import context, final_answer, read_message, search, session_page, status
+from scripts.agents_hub.web import Handler
 
 
 def meta(session="s1", project="E:/Project"):
@@ -117,7 +117,7 @@ class AppTest(unittest.TestCase):
 
     def test_batch_failure_keeps_checkpoint_and_retry_is_safe(self):
         self.write([meta(), message("atomic import")])
-        with patch('agent_logs.ingest.chunk_text', side_effect=RuntimeError('simulated failure')):
+        with patch('scripts.agents_hub.ingest.chunk_text', side_effect=RuntimeError('simulated failure')):
             with self.assertRaises(RuntimeError):
                 ingest(self.config)
         con = connect(self.db)
@@ -458,8 +458,8 @@ class AppTest(unittest.TestCase):
         self.assertFalse(page['messages'][0]['has_more'])
 
     def test_favorites_http_persist_and_require_local_json_post(self):
-        from agent_logs.favorites import favorites
-        from agent_logs.db import initialize
+        from scripts.agents_hub.favorites import favorites
+        from scripts.agents_hub.db import initialize
         self.write([meta('favorite'),message('favorite marker')]);ingest(self.config)
         server=ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,database=str(self.db)))
         thread=threading.Thread(target=server.serve_forever);thread.start()

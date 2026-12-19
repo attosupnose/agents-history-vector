@@ -11,11 +11,11 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from agent_logs.agent_tools import index_health, investigate
-from agent_logs.db import connect
-from agent_logs.ingest import ingest
-from agent_logs.mcp_server import dispatch
-from agent_logs.web import Handler
+from scripts.agents_hub.agent_tools import index_health, investigate
+from scripts.agents_hub.db import connect
+from scripts.agents_hub.ingest import ingest
+from scripts.agents_hub.mcp_server import dispatch
+from scripts.agents_hub.web import Handler
 
 
 def record(text, role, minute):
@@ -117,7 +117,7 @@ class AgentToolsTest(unittest.TestCase):
         payload = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in requests)
         env = dict(os.environ, AGENT_LOGS_CONFIG=str(config), PYTHONIOENCODING="utf-8")
         result = subprocess.run(
-            [sys.executable, "-m", "agent_logs.mcp_server"], input=payload,
+            [sys.executable, "-m", "scripts.agents_hub.mcp_server"], input=payload,
             text=True, encoding="utf-8", capture_output=True, timeout=10,
             cwd=Path(__file__).resolve().parent.parent, env=env,
         )

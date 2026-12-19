@@ -3,7 +3,7 @@ import pathlib,sys,time,json
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0,str(ROOT))
 sys.stdout.reconfigure(encoding='utf-8');sys.stderr.reconfigure(encoding='utf-8')
-from agent_logs.progress import mirror_output
+from scripts.agents_hub.progress import mirror_output
 mirror_output(ROOT/'data/model-setup.log')
 print('Загрузка локальной модели для русского и английского поиска…',flush=True)
 from fastembed import TextEmbedding

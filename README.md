@@ -2,21 +2,22 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-A searchable archive of past AI coding sessions. Keep the original exchanges and find earlier decisions by keyword or local vector similarity.
+Codex saves sessions in one directory, Claude Code in another. Yesterday’s fix might be on a laptop, in a VM or on a VPS. **Search all those conversations in one local SQLite file** (`data/agent-logs.db`) without remembering which agent or machine you used.
 
-Where did we fix that timeout, and did the fix work? Search your Codex, Claude Code and Zcode conversations together. Open the original exchange and check what the user said after the proposed fix.
-
-![Finding a timeout and checking the follow-up in a demo session](docs/search-en.png)
+The importer reads new records without modifying the originals. Search by phrase, find related messages with local vectors, then open the surrounding conversation to see whether the fix worked. The model and SSH cache stay outside the database.
 
 ```mermaid
 flowchart LR
-  L["PC / VPS / VM · SSH"] --> A
-  A["Codex / Claude Code / Zcode"] --> B["Incremental import"]
-  B --> C[("SQLite")]
-  C --> D["Browser and HTTP API"]
-  C --> E["CLI"]
-  C --> F["Read-only MCP"]
+  A["Local folders and backups"] --> C["Incremental import"]
+  B["VM or VPS via SSH"] --> C
+  C --> D[("One SQLite archive<br/>agent-logs.db")]
+  D --> E["Text and vector search"]
+  E --> F["Web · CLI · HTTP API · MCP"]
 ```
+
+[Sources and SSH](docs/SOURCES.md) · [Backups and upgrades](docs/OPERATIONS.md) · [API + MCP](docs/API-MCP.md)
+
+![Finding a timeout and checking the follow-up in a demo session](docs/images/search-en.png)
 
 ## Why use it?
 
@@ -36,22 +37,22 @@ Use `-NoStart` to review `config.json` first. Choose **Sync → Start sync** to 
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
+.\.venv\Scripts\python.exe -m pip install -r scripts\requirements.txt
+if (-not (Test-Path config.json)) { Copy-Item scripts\config.example.json config.json }
 ```
 
 In `config.json`, keep only the sources you want to index. Check their paths. SSH is disabled by default.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs index
-.\.venv\Scripts\python.exe -m agent_logs serve
+.\.venv\Scripts\python.exe -m scripts index
+.\.venv\Scripts\python.exe -m scripts serve
 ```
 
 Open [the web interface](http://127.0.0.1:8765). Stop with Ctrl+C. Run `index` again after new conversations. Try the following in a second terminal, replacing the query with a phrase from your logs.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs investigate "timeout" --limit 3
-.\.venv\Scripts\python.exe -m agent_logs health
+.\.venv\Scripts\python.exe -m scripts investigate "timeout" --limit 3
+.\.venv\Scripts\python.exe -m scripts health
 ```
 
 If the last JSONL record has no trailing newline, the importer waits for the writer to finish it. Run `index` again after the newline is written.
@@ -61,8 +62,8 @@ If the last JSONL record has no trailing newline, the importer waits for the wri
 The first command downloads the multilingual model. Repeat the timed indexing step to cover more messages. Text search remains available during indexing.
 
 ```powershell
-.\.venv\Scripts\python.exe verification\prepare_model.py
-.\.venv\Scripts\python.exe -m agent_logs vectors --max-seconds 240
+.\.venv\Scripts\python.exe scripts\prepare_model.py
+.\.venv\Scripts\python.exe -m scripts vectors --max-seconds 240
 ```
 
 ## One archive across machines
@@ -83,7 +84,7 @@ For SSH, install Python on the remote host and configure key-based, noninteracti
 
 Open **Sync → Indexing schedule**. Choose the hours and apply the schedule. The default is **03:00–07:00 UTC**. Local time uses the server clock. A single daily run imports changes and builds vectors until the queue is empty or the window ends. The Windows user must be logged in. Use Disable to remove the task.
 
-![Schedule settings with demo data](docs/sync-en.png)
+![Schedule settings with demo data](docs/images/sync-en.png)
 
 ```json
 {"schedule_window":{"timezone":"UTC","start_hour":3,"end_hour":7}}
@@ -92,17 +93,17 @@ Open **Sync → Indexing schedule**. Choose the hours and apply the schedule. Th
 CLI alternative after editing `config.json` (`timezone` accepts `UTC` or `local`). Run `install` again to apply changes. Website startup at sign-in is independent and optional.
 
 ```powershell
-.\.venv\Scripts\python.exe -m agent_logs schedule install
-.\.venv\Scripts\python.exe -m agent_logs schedule status
-# .\.venv\Scripts\python.exe -m agent_logs schedule remove
+.\.venv\Scripts\python.exe -m scripts schedule install
+.\.venv\Scripts\python.exe -m scripts schedule status
+# .\.venv\Scripts\python.exe -m scripts schedule remove
 
-.\autostart.ps1 install
-.\autostart.ps1 status
-# .\autostart.ps1 remove
+.\scripts\autostart.ps1 install
+.\scripts\autostart.ps1 status
+# .\scripts\autostart.ps1 remove
 ```
 
 ## Privacy
 
 The local HTTP API has no API key. Keep it on loopback. Treat the database, logs and exports as private. Automatic masking can miss secrets. An MCP client can pass retrieved text to its model provider.
 
-[API guide in Russian](API.md) · [config.example.json](config.example.json) · [MIT License](LICENSE)
+[API + MCP](docs/API-MCP.md) · [config.example.json](scripts/config.example.json) · [MIT License](LICENSE)

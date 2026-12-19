@@ -1,6 +1,6 @@
 """Launch the read-only MCP adapter from any working directory."""
 
-from agent_logs.mcp_server import main
+from agents_hub.mcp_server import main
 
 
 if __name__ == "__main__":

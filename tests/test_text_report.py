@@ -2,8 +2,8 @@ import io
 import unittest
 from unittest.mock import patch
 
-from agent_logs.__main__ import main
-from agent_logs.text_report import RefreshReporter
+from scripts.agents_hub.__main__ import main
+from scripts.agents_hub.text_report import RefreshReporter
 
 
 class TextReportTest(unittest.TestCase):
@@ -26,7 +26,7 @@ class TextReportTest(unittest.TestCase):
     def test_cli_text_and_default_json_are_separate(self):
         result=dict(status='completed',timings=dict(total_seconds=1),**{'import':dict(status='completed')},vectors=dict(idle=True))
         for flag,is_json in [([],True),(['--text'],False)]:
-            with patch('sys.argv',['agent_logs','refresh',*flag]),patch('agent_logs.__main__.load_config',return_value={}),patch('agent_logs.refresh.refresh',return_value=result),patch('sys.stdout',new_callable=io.StringIO) as output:
+            with patch('sys.argv',['scripts.agents_hub','refresh',*flag]),patch('scripts.agents_hub.__main__.load_config',return_value={}),patch('scripts.agents_hub.refresh.refresh',return_value=result),patch('sys.stdout',new_callable=io.StringIO) as output:
                 self.assertEqual(main(),0)
                 text=output.getvalue()
             self.assertEqual(text.lstrip().startswith('{'),is_json)

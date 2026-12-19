@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_logs.night_schedule import admission, next_boundary
-from agent_logs.schedule_settings import settings
+from scripts.agents_hub.night_schedule import admission, next_boundary
+from scripts.agents_hub.schedule_settings import settings
 
 
 class ScheduleSettingsTest(unittest.TestCase):
@@ -18,7 +18,7 @@ class ScheduleSettingsTest(unittest.TestCase):
         self.config = {'config_path': str(self.path)}
         self.payload = dict(operation='install', start_hour=5, end_hour=8, timezone='local')
 
-    @patch('agent_logs.schedule_settings.schedule')
+    @patch('scripts.agents_hub.schedule_settings.schedule')
     def test_apply_and_remove(self, task):
         task.return_value = {'installed': True}
         result = settings(self.config, self.payload)
@@ -31,7 +31,7 @@ class ScheduleSettingsTest(unittest.TestCase):
         task.return_value = {'removed': True}
         self.assertFalse(settings(self.config, {'operation':'remove'})['installed'])
 
-    @patch('agent_logs.schedule_settings.schedule')
+    @patch('scripts.agents_hub.schedule_settings.schedule')
     def test_reject_unexpected_fields_and_rollback(self, task):
         for changes in [{'start_hour':False}, {'end_hour':4}, {'timezone':'other'},
                         {'config_path':'elsewhere'}, {'operation':'run'}]:

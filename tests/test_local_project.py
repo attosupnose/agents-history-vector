@@ -7,8 +7,8 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from agent_logs.config import ROOT
-from agent_logs.web import Handler
+from scripts.agents_hub.config import ROOT
+from scripts.agents_hub.web import Handler
 
 
 class LocalProjectTest(unittest.TestCase):
@@ -19,7 +19,7 @@ class LocalProjectTest(unittest.TestCase):
         def post(payload,**headers):
             return urlopen(Request(base+'/api/project/open',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json',**headers}),timeout=5)
         try:
-            with patch('agent_logs.local_project.os.startfile',create=True) as opener:
+            with patch('scripts.agents_hub.local_project.os.startfile',create=True) as opener:
                 with urlopen(base+'/api/project') as r:
                     self.assertEqual(json.load(r),dict(path=str(ROOT),uri=ROOT.as_uri()))
                 opener.assert_not_called()

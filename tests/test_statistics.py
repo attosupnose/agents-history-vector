@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agent_logs.db import connect
-from agent_logs.ingest import ingest
-from agent_logs.statistics import statistics
+from scripts.agents_hub.db import connect
+from scripts.agents_hub.ingest import ingest
+from scripts.agents_hub.statistics import statistics
 
 
 class StatisticsTest(unittest.TestCase):

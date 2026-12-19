@@ -6,10 +6,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from agent_logs.db import connect
-from agent_logs.ingest import ingest
-from agent_logs.search import search
-from agent_logs.vectors import index_vectors
+from scripts.agents_hub.db import connect
+from scripts.agents_hub.ingest import ingest
+from scripts.agents_hub.search import search
+from scripts.agents_hub.vectors import index_vectors
 
 
 class Tokenizer:
@@ -38,7 +38,7 @@ class VectorTest(unittest.TestCase):
         self.db=self.root/'db.sqlite'
         self.config=dict(database=str(self.db),sources=[str(source)],chunk_chars=600,chunk_overlap=100,batch_lines=10,max_record_bytes=10000)
         ingest(self.config)
-        self.model_patch=patch('agent_logs.vectors.model_for',return_value=(Model(),Tokenizer(),'fake-test-profile'))
+        self.model_patch=patch('scripts.agents_hub.vectors.model_for',return_value=(Model(),Tokenizer(),'fake-test-profile'))
         self.model_patch.start()
 
     def tearDown(self):
@@ -103,9 +103,9 @@ class VectorTest(unittest.TestCase):
         data=search(self.db,'tunnel',mode='semantic',since='2026-10-01T00:00:00Z')
         self.assertEqual(len(data['results']),2)
         self.assertTrue(all(r['role']=='user' for r in data['results']))
-        from agent_logs import vectors
+        from scripts.agents_hub import vectors
         vectors._search_cache.clear()
-        with patch('agent_logs.vectors.DIRECT_LIMIT',0):
+        with patch('scripts.agents_hub.vectors.DIRECT_LIMIT',0):
             partitioned=search(self.db,'tunnel',mode='semantic',since='2026-10-01T00:00:00Z')
         self.assertEqual([r['id'] for r in data['results']],[r['id'] for r in partitioned['results']])
         con=connect(self.db)
@@ -119,7 +119,7 @@ class VectorTest(unittest.TestCase):
 
     def test_partition_backfill_resumes_without_reembedding(self):
         index_vectors(self.config,max_seconds=0)
-        from agent_logs.vector_index import backfill
+        from scripts.agents_hub.vector_index import backfill
         con=connect(self.db)
         with con:
             con.execute('DELETE FROM message_vectors_date')
@@ -145,7 +145,7 @@ class VectorTest(unittest.TestCase):
 
     def test_empty_queue_skips_model_and_full_coverage_scan(self):
         index_vectors(self.config,max_seconds=0)
-        with patch('agent_logs.vectors.model_for',side_effect=AssertionError('Model must stay unloaded')),patch('agent_logs.vectors.vector_status',side_effect=AssertionError('No history count scan')):
+        with patch('scripts.agents_hub.vectors.model_for',side_effect=AssertionError('Model must stay unloaded')),patch('scripts.agents_hub.vectors.vector_status',side_effect=AssertionError('No history count scan')):
             result=index_vectors(self.config,max_seconds=0)
         self.assertTrue(result['idle']);self.assertEqual(result['units_added'],0)
         con=connect(self.db)
@@ -181,7 +181,7 @@ class VectorTest(unittest.TestCase):
         def advancing_embed(texts,batch_size=32):
             yield from real_embed(texts,batch_size)
             clock[0]=2
-        with patch('agent_logs.vectors.time.monotonic',side_effect=lambda:clock[0]),patch.object(Model,'embed',side_effect=advancing_embed):
+        with patch('scripts.agents_hub.vectors.time.monotonic',side_effect=lambda:clock[0]),patch.object(Model,'embed',side_effect=advancing_embed):
             first=index_vectors(self.config,max_seconds=1)
         self.assertEqual(first['status'],'paused')
         con=connect(self.db)

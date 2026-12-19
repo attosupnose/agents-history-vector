@@ -2,16 +2,16 @@ import json,tempfile,unittest
 from datetime import datetime,timezone
 from pathlib import Path
 from unittest.mock import patch
-from agent_logs.refresh import log_line,refresh
-from agent_logs.scheduler import schedule
-from agent_logs.night_schedule import admission,next_boundary
+from scripts.agents_hub.refresh import log_line,refresh
+from scripts.agents_hub.scheduler import schedule
+from scripts.agents_hub.night_schedule import admission,next_boundary
 
 class RefreshTest(unittest.TestCase):
     def test_text_sync_without_downloaded_model(self):
         with tempfile.TemporaryDirectory() as folder:
             config = dict(database=str(Path(folder)/'test.db'),sources=[],
                           vectors=dict(require_local_model=True))
-            with patch('agent_logs.vectors.index_vectors') as vectors:
+            with patch('scripts.agents_hub.vectors.index_vectors') as vectors:
                 result = refresh(config)
             self.assertEqual(result['vectors']['status'], 'model_missing')
             self.assertEqual(result['status'], 'completed')
@@ -27,7 +27,7 @@ class RefreshTest(unittest.TestCase):
     def test_daytime_scheduled_run_does_not_import_or_load_vectors(self):
         with tempfile.TemporaryDirectory() as temp:
             path=Path(temp)/'task.log'
-            with patch('agent_logs.refresh.admission',return_value=dict(allowed=False,window='03:00–07:00 UTC',remaining_seconds=0)),patch('agent_logs.refresh.ingest') as importer,patch('agent_logs.vectors.index_vectors') as vectors:
+            with patch('scripts.agents_hub.refresh.admission',return_value=dict(allowed=False,window='03:00–07:00 UTC',remaining_seconds=0)),patch('scripts.agents_hub.refresh.ingest') as importer,patch('scripts.agents_hub.vectors.index_vectors') as vectors:
                 result=refresh({},scheduled_log=path)
             self.assertEqual(result['status'],'outside_window');importer.assert_not_called();vectors.assert_not_called()
             self.assertEqual(len(path.read_text(encoding='utf-8').splitlines()),1)
@@ -36,11 +36,11 @@ class RefreshTest(unittest.TestCase):
     def test_manual_run_bypasses_window_and_boundary_stops_vector_start(self):
         permitted=dict(allowed=True,window='03:00–07:00 UTC',remaining_seconds=30)
         denied=dict(allowed=False,window='03:00–07:00 UTC',remaining_seconds=0)
-        with patch('agent_logs.refresh.admission') as gate,patch('agent_logs.refresh.ingest',return_value=dict(status='completed')) as importer,patch('agent_logs.vectors.index_vectors',return_value=dict(status='completed')) as vectors:
+        with patch('scripts.agents_hub.refresh.admission') as gate,patch('scripts.agents_hub.refresh.ingest',return_value=dict(status='completed')) as importer,patch('scripts.agents_hub.vectors.index_vectors',return_value=dict(status='completed')) as vectors:
             refresh({})
             gate.assert_not_called();importer.assert_called_once();vectors.assert_called_once()
         with tempfile.TemporaryDirectory() as temp:
-            with patch('agent_logs.refresh.admission',side_effect=[permitted,denied]),patch('agent_logs.refresh.ingest',return_value=dict(status='completed')) as importer,patch('agent_logs.vectors.index_vectors') as vectors:
+            with patch('scripts.agents_hub.refresh.admission',side_effect=[permitted,denied]),patch('scripts.agents_hub.refresh.ingest',return_value=dict(status='completed')) as importer,patch('scripts.agents_hub.vectors.index_vectors') as vectors:
                 result=refresh({},scheduled_log=Path(temp)/'task.log')
             self.assertGreaterEqual(result['timings']['import_seconds'],0)
             self.assertEqual(importer.call_args.kwargs['max_seconds'],30);vectors.assert_not_called()
@@ -55,18 +55,20 @@ class RefreshTest(unittest.TestCase):
     def test_refresh_logs_start_end_timing_and_error(self):
         with tempfile.TemporaryDirectory() as temp:
             path=Path(temp)/'task.log'
-            with patch('agent_logs.refresh.admission',return_value=dict(allowed=True,remaining_seconds=14400)),patch('agent_logs.refresh.ingest',return_value=dict(status='completed',messages_added=0,errors=0)),patch('agent_logs.vectors.index_vectors',return_value=dict(status='completed',idle=True,units_added=0)):
+            with patch('scripts.agents_hub.refresh.admission',return_value=dict(allowed=True,remaining_seconds=14400)),patch('scripts.agents_hub.refresh.ingest',return_value=dict(status='completed',messages_added=0,errors=0)),patch('scripts.agents_hub.vectors.index_vectors',return_value=dict(status='completed',idle=True,units_added=0)):
                 refresh({},scheduled_log=path)
             text=path.read_text(encoding='utf-8');self.assertEqual(len(text.splitlines()),2)
             self.assertIn('итог=completed',text);self.assertIn('модель не загружалась',text);self.assertIn('старт=',text)
-            with patch('agent_logs.refresh.admission',return_value=dict(allowed=True,remaining_seconds=14400)),patch('agent_logs.refresh.ingest',side_effect=RuntimeError('bad source')):
+            with patch('scripts.agents_hub.refresh.admission',return_value=dict(allowed=True,remaining_seconds=14400)),patch('scripts.agents_hub.refresh.ingest',side_effect=RuntimeError('bad source')):
                 with self.assertRaises(RuntimeError):refresh({},scheduled_log=path)
             self.assertIn('итог=error',path.read_text(encoding='utf-8'));self.assertIn('bad source',path.read_text(encoding='utf-8'))
     def test_scheduler_selects_pythonw_and_log_in_description(self):
-        with patch('agent_logs.scheduler.subprocess.run') as run:
+        with patch('scripts.agents_hub.scheduler.subprocess.run') as run:
             run.return_value.returncode=0;run.return_value.stdout='{"installed":true}';run.return_value.stderr=''
             result=schedule({'config_path':'E:/Logs/config.json','schedule_minutes':5},'install')
         script=run.call_args.args[0][-1]
+        self.assertIn('-m scripts --config',script)
+        self.assertIn(str(Path(__file__).resolve().parents[1]/'scripts'/'refresh.ps1'),script)
         self.assertTrue(result['installed']);self.assertIn('pythonw.exe',script)
         self.assertIn('--scheduled-log',script);self.assertNotIn('--log-file',script)
         self.assertIn('Последние 10 строк',script);self.assertIn('scheduled-index.log',script)
@@ -77,9 +79,9 @@ class RefreshTest(unittest.TestCase):
 
     def test_single_nightly_run_uses_remaining_window_and_stops_when_queue_done(self):
         with tempfile.TemporaryDirectory() as temp:
-            with patch('agent_logs.refresh.admission',return_value=dict(allowed=True,remaining_seconds=10000)), \
-                 patch('agent_logs.refresh.ingest',return_value=dict(status='completed',messages_added=0)) as importer, \
-                 patch('agent_logs.vectors.index_vectors',return_value=dict(status='completed',idle=True,units_added=0)) as vectors:
+            with patch('scripts.agents_hub.refresh.admission',return_value=dict(allowed=True,remaining_seconds=10000)), \
+                 patch('scripts.agents_hub.refresh.ingest',return_value=dict(status='completed',messages_added=0)) as importer, \
+                 patch('scripts.agents_hub.vectors.index_vectors',return_value=dict(status='completed',idle=True,units_added=0)) as vectors:
                 result=refresh({},max_seconds=14400,scheduled_log=Path(temp)/'scheduled.log')
             self.assertEqual(result['status'],'completed')
             importer.assert_called_once();vectors.assert_called_once()

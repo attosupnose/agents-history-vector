@@ -2,9 +2,9 @@ import io,json,os,shlex,sqlite3,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 
-from agent_logs.sources import normalize_sources,prepare_sources
-from agent_logs.transport import sync_source,RemoteReader,SSHUnavailableError
-from agent_logs.db import initialize,connect
+from scripts.agents_hub.sources import normalize_sources,prepare_sources
+from scripts.agents_hub.transport import sync_source,RemoteReader,SSHUnavailableError
+from scripts.agents_hub.db import initialize,connect
 
 
 class SourcesTransportTest(unittest.TestCase):
@@ -19,7 +19,7 @@ class SourcesTransportTest(unittest.TestCase):
             elif self.spec['shell']=='powershell':command=['powershell.exe','-NoProfile','-NonInteractive','-Command',args[-1]]
             else:command=shlex.split(args[-1])
             child=real_popen(command,**kwargs);self.processes.append(child);return child
-        self.popen=patch('agent_logs.transport.subprocess.Popen',side_effect=local_wire);self.popen.start()
+        self.popen=patch('scripts.agents_hub.transport.subprocess.Popen',side_effect=local_wire);self.popen.start()
 
     def tearDown(self):
         self.popen.stop()
@@ -55,7 +55,7 @@ class SourcesTransportTest(unittest.TestCase):
     def test_partial_large_file_resumes_even_when_remote_version_is_unchanged(self):
         source=self.remote/'large.jsonl';source.write_bytes(b'{"first":1}\n{"second":2}\n')
         def pause_after_chunk(value):raise TimeoutError('test budget')
-        with patch('agent_logs.transport.TRANSFER_BYTES',12):
+        with patch('scripts.agents_hub.transport.TRANSFER_BYTES',12):
             first=sync_source(self.spec,self.data,progress=pause_after_chunk)
             target=Path(first['paths'][0]);self.assertEqual(first['sync_status'],'paused')
             self.assertEqual(target.read_bytes(),source.read_bytes()[:12]);identity=target.stat().st_ino
@@ -81,7 +81,7 @@ class SourcesTransportTest(unittest.TestCase):
     def test_paused_vm_is_checked_once_and_never_connects_ssh(self):
         con,config=self.prepare_fixture();stats={};events=[]
         try:
-            with patch('agent_logs.availability.virtualbox_state',return_value='paused') as check,patch('agent_logs.transport.sync_source') as sync:
+            with patch('scripts.agents_hub.availability.virtualbox_state',return_value='paused') as check,patch('scripts.agents_hub.transport.sync_source') as sync:
                 sources=prepare_sources(con,config,stats,progress=events.append)
             check.assert_called_once();sync.assert_not_called()
             self.assertEqual([s['id'] for s in sources],['local']);self.assertEqual(stats['source_skips'],2)
@@ -94,7 +94,7 @@ class SourcesTransportTest(unittest.TestCase):
         con,config=self.prepare_fixture();stats={}
         for spec in config['source_specs']:spec.pop('virtualbox_vm',None)
         try:
-            with patch('agent_logs.transport.sync_source',side_effect=SSHUnavailableError('host unavailable')) as sync:
+            with patch('scripts.agents_hub.transport.sync_source',side_effect=SSHUnavailableError('host unavailable')) as sync:
                 sources=prepare_sources(con,config,stats)
             sync.assert_called_once();self.assertEqual(stats['source_errors'],1);self.assertEqual(stats['source_skips'],1)
             self.assertEqual(len(sources),1)
@@ -104,14 +104,14 @@ class SourcesTransportTest(unittest.TestCase):
         con,config=self.prepare_fixture();stats={}
         for spec in config['source_specs']:spec.pop('virtualbox_vm',None)
         try:
-            with patch('agent_logs.transport.sync_source',side_effect=[RuntimeError('source failure'),config['source_specs'][2]]) as sync:
+            with patch('scripts.agents_hub.transport.sync_source',side_effect=[RuntimeError('source failure'),config['source_specs'][2]]) as sync:
                 sources=prepare_sources(con,config,stats)
             self.assertEqual(sync.call_count,2);self.assertEqual(len(sources),2);self.assertEqual(stats.get('source_skips',0),0)
         finally:con.close()
 
     def test_failed_initial_ssh_connection_has_host_error_type(self):
         proc=Mock(returncode=255,stdin=io.BytesIO(),stdout=io.BytesIO(),stderr=io.BytesIO())
-        with patch('agent_logs.transport.subprocess.Popen',return_value=proc):
+        with patch('scripts.agents_hub.transport.subprocess.Popen',return_value=proc):
             with self.assertRaises(SSHUnavailableError):RemoteReader(self.spec,time.monotonic()+5)
 
 
